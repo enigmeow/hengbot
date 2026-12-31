@@ -102,6 +102,22 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - `agent/` lets Claude pick commands for the simulated dog. It has not yet talked to the real Claude API.
 - **Not seen on the real dog:** whether the current falls to about 0 when it is full and still plugged in, which would hide that from the charging check.
 
+## 2026-12-31, first real move by the fixed program: "look left" worked
+
+- Battery 93%, unplugged, legs 29 to 30 °C, standing after switching itself on. The user saw it stretch by itself, stop when the program took over, then look left. The video and the dog's reported pose agree.
+- Taking over took about 5 s, the move about 2.5 s, and the program called it done 4.3 s after sending it.
+- **Answered:** its own swaying stops once its behaviour is paused (no movement seen by the camera for about 3 s before the move and 10 s after it), and `/transform/status` returns to the standing pose after this move and stays there (height 161.6 for 5 s). Checked for this one move only.
+- The move turns and leans the body too (yaw up to about 0.23, roll about -0.19 in the reported pose).
+- Its behaviour stays paused afterwards, as designed.
+
+## 2026-12-31, "sit then stand" on the real dog: sat correctly, then a false fall alarm
+
+- It sat down in about 1 s. Straight after, one tilt reading said "not upright", so the program reported a fall, sent a stop and did not play "stand". 0.1 s later the reading was normal, and the video shows a proper sit.
+- Likely cause: the jolt of landing. The sensor measures jolts as well as gravity, and we read it once. Sitting still, z reads 7.9; under 4 counts as not upright.
+- Fixed, on the simulated dog only: after a move it counts as a fall only if five readings over 0.4 s agree. The check before a move still refuses on one bad reading.
+- The commanded pose after the real sit matches our sit pose.
+- **Gap:** the program only takes over a standing dog, so after a stop in a sit it cannot stand it up again. Switch it off and on.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
@@ -116,7 +132,7 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 ## Next steps
 
 1. Record the dog standing, sitting and lying, so the camera program can name poses.
-2. With the dog charged to at least 80% and unplugged, retest one typed command at a time, starting with "look left", before using `talk` again. The fixed program has not yet moved the real dog.
+2. With the dog charged to at least 80% and unplugged, retest one typed command at a time, before using `talk` again. "Look left" works; next, one at a time, are moves that start and end standing, then sit and lie down.
 3. React to something, such as turning the head toward a detected face.
 4. After 2027-01-02, recheck the vendor portal for the Core API reference, pose units and update guidance.
 5. Ask Hengbot support for a recovery kit that matches 2.4.5.

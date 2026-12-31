@@ -1,8 +1,10 @@
-"""Watch the dog. Never sends it anything.
+"""Watch the dog. Never moves it, and sends it nothing except with record --dog-camera.
 
     .venv/bin/python -m vision photo            take one picture
     .venv/bin/python -m vision background       save the empty mat, first
     .venv/bin/python -m vision watch            follow and record the dog; q to quit
+    .venv/bin/python -m vision record           webcam with sound; --dog-camera, --dog-readings
+    .venv/bin/python -m vision combine FOLDER   both videos side by side
     .venv/bin/python -m vision sheet            printed markers, only for checking accuracy
     .venv/bin/python -m vision markers          live view with them; press r when it stands
 """
@@ -16,9 +18,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from sirius.robot import DEFAULT_HOST, Robot, RobotError
+from sirius.speech import SpeechError
+
 from .camera import Camera, CameraError
 from .markers import BODY, FLOOR, find, measure, picture
 from .outline import MOVED, Finder, Motion
+from .record import combine, dog_source, record, webcam_source
 from .rings import find_rings
 from .states import Watcher
 
@@ -187,11 +193,26 @@ def drawn(frame, dog, rings, state):
     return view
 
 
+def record_all(args):
+    robot = Robot(args.host) if args.dog_camera or args.dog_readings else None
+    if robot:
+        robot.ping()
+    source = webcam_source(args.camera, not args.no_sound)
+    folder = FOLDER / time.strftime("session_%Y%m%d_%H%M%S")
+    print(f"Recording the webcam{'' if args.no_sound else ' and its microphone'}"
+          f"{', the dog camera' if args.dog_camera else ''}{', the dog readings' if robot else ''} for {args.seconds:g} s.")
+    facts = record(folder, args.seconds, source, robot, dog_source(robot) if args.dog_camera else None,
+                   begun=lambda: args.cue and subprocess.Popen(["say", args.cue]))
+    print(json.dumps(facts, indent=1), folder, sep="\n")
+    if args.dog_camera:
+        print(combine(folder))
+
+
 def main():
     options = argparse.ArgumentParser(add_help=False)
     options.add_argument("--camera", default="C920", help="part of the camera's name")
     options.add_argument("--marker-mm", type=float, default=50, help="side of the black square, measured on the print")
-    parser = argparse.ArgumentParser(prog="vision", description="Watch the dog with a camera. Never sends it anything.")
+    parser = argparse.ArgumentParser(prog="vision", description="Watch the dog with a camera. Never moves it.")
     sub = parser.add_subparsers(required=True)
     sub.add_parser("sheet", parents=[options]).set_defaults(run=sheet)
     sub.add_parser("photo", parents=[options]).set_defaults(run=photo)
@@ -204,10 +225,22 @@ def main():
     p = sub.add_parser("markers", parents=[options])
     p.add_argument("--record", action="store_true", help="save the video too")
     p.set_defaults(run=markers)
+    p = sub.add_parser("record", parents=[options])
+    p.add_argument("--seconds", type=float, default=30)
+    p.add_argument("--no-sound", action="store_true")
+    p.add_argument("--dog-camera", action="store_true", help="also its own video and readings; turns its vision detection on, then off")
+    p.add_argument("--dog-readings", action="store_true", help="also its readings; sends nothing")
+    p.add_argument("--host", default=DEFAULT_HOST)
+    p.add_argument("--cue", help="words to say out loud once everything is recording")
+    p.set_defaults(run=record_all)
+    p = sub.add_parser("combine")
+    p.add_argument("folder", type=Path)
+    p.add_argument("--dog-delay", type=float, default=0, help="seconds the dog's video arrives late, once measured")
+    p.set_defaults(run=lambda a: print(combine(a.folder, a.dog_delay)))
     args = parser.parse_args()
     try:
         args.run(args)
-    except CameraError as exc:
+    except (CameraError, RobotError, SpeechError) as exc:
         sys.exit(f"Error: {exc}")
 
 

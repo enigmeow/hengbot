@@ -83,7 +83,10 @@ class Robot:
 
     def upright(self):
         """False if it is on its side or back. Gravity reads about +10 on z when upright."""
-        return self._call("GET", "sensor/imu")["linear_acceleration"]["z"] > 4
+        return self.imu()["linear_acceleration"]["z"] > 4
+
+    def imu(self):
+        return self._call("GET", "sensor/imu")
 
     def pose(self):
         """The pose it is told to hold, not a measurement. See poses.flatten."""
@@ -100,6 +103,10 @@ class Robot:
     def set_autonomy(self, enabled):
         self._call("POST", "behavior/pause", {"paused": not enabled})
         self._call("POST", "behavior/random-action", {"enabled": enabled})
+
+    def set_vision(self, enabled):
+        """Its video stream only sends pictures while this is on. Moves nothing."""
+        self._call("POST", "vision/detection", {"enabled": enabled})
 
     def set_mode(self, mode):
         self._call("POST", "user/robot-mode", {"robot_mode": mode})

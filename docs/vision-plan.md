@@ -12,8 +12,22 @@
 - No claim about speed or accuracy until it is measured with this camera and this dog.
 - It does not replace a person within reach: the dog can take 2 to 3 seconds to stop.
 
+## Recording from both sides
+
+`python -m vision record` saves the webcam with its microphone, stamped with the Mac's clock, in `recordings/session_*/`. Options:
+
+- `--dog-readings`: its commanded pose, what it is playing and its motion sensor, about 10 times a second or slower. Only reads.
+- `--dog-camera`: also the dog's own video over one connection, and `combined.mp4` with both side by side. Its video needs vision detection, so this turns it on, and **off again at the end, whatever it was before**. It moves nothing.
+- `--seconds 30`, `--no-sound`, `--cue "words"` (spoken once everything is recording).
+
+`python -m vision combine FOLDER --dog-delay 0.3` rebuilds the combined video once the dog's delay is known. The stamps say when data reached the Mac, not when it happened. Not done yet: the dog's microphone. How to fetch or delete its recordings is not known.
+
+With pretend cameras, a flash seen by both lines up within 0.1 s. **With the real webcam and its microphone** (10 s, 2026-12-31), one clap was heard within about a frame or two of the hands meeting; the sound's own stamps leave up to 0.08 s of doubt. 313 pictures, worst gap 150 ms, sound at 16 kHz. **Not tried yet:** the real dog's camera and readings.
+
 ## Privacy
 
+
+- Sound recordings catch anyone talking nearby. Ask before recording sound, every time.
 - The camera runs only while a command the user agreed to is running.
 - Recordings stay in `recordings/`, which git ignores. Frames Claude looks at are sent to Claude. Keep people and private things out of view.
 
@@ -79,6 +93,17 @@ With a white blanket behind the mat and a picture of the empty mat, tested on on
 - After it was put down, the live program flickered between still and moving. Patches of mat were right at the outline's limit. Fixed: a stricter outline, and motion now compares the picture itself, not the outline.
 - Replaying the saved video through the fixed code gives one long "moving" for the lift, and three wrong ones of 0.07 to 0.17 s. The fix has not been run live.
 - Saved video dulls the red, so replays score rings lower than live.
+
+## First recording of the dog moving, 2026-12-31: it switched on and stood up by itself
+
+150 seconds, nothing sent to the dog. The camera had shifted about 2 pixels since the empty-mat picture, so `watch` said "the camera has moved" almost throughout; the numbers below come from the saved video with that shift removed.
+
+- **Lying and standing look very different:** the top of the outline was at 308 to 316 pixels lying and mostly 120 to 160 standing. The body rings rose from about 500 to 268.
+- The outline followed the standing dog's head, body and tail, but **loses the thin lower legs** against the dark mat.
+- Standing, it counted as "moving" nearly all the time. This is real: in a later recording the movement dropped to nothing as soon as the program paused the dog's behaviour, and showed again during "look left".
+- Rings were found in only about half the standing frames of the saved video, and once gave a false tilt (-73 degrees, rings 73 pixels apart instead of 175). A distance check is needed.
+
+**To do:** put up with a small camera shift by correcting for it, check the distance between rings, name lying and standing. Sitting has not been recorded.
 
 ## Stages
 

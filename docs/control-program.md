@@ -2,7 +2,7 @@
 
 `sirius/` controls the dog by voice or typed words. It uses only Python's standard library, plus `ffmpeg` for the microphone and `whisper-server` for speech. Speech is processed on this Mac.
 
-**Status: caused a fall on 2026-12-31. The fixes, including the pose check, are tested only on the simulated dog.** Before that, typed commands worked on the real dog (look left, look right). The user also reports voice working, using the webcam microphone. See [verification-log.md](verification-log.md).
+**Status: caused a fall on 2026-12-31. The fixed program has since done "look left" and "sit" on the real dog; after the sit it wrongly reported a fall, since fixed. Everything else is tested only on the simulated dog.** Before that, typed commands worked on the real dog (look left, look right). The user also reports voice working, using the webcam microphone. See [verification-log.md](verification-log.md).
 
 ## Use
 

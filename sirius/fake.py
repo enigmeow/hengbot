@@ -20,6 +20,7 @@ class FakeRobot:
         self.cancel_seconds = 0  # the real robot can take 2 to 3 seconds to stop
         self.sway = 0  # moves on its own by this much while its status says idle, until paused
         self.sways_when_paused = False
+        self.seeing = False  # vision detection, which its video needs
         self.unsafe = []  # moves that started from the wrong pose
         self.ignored = []  # moves requested while another was running
         # Faults, all off. Tests turn them on.
@@ -87,6 +88,8 @@ class FakeRobot:
                 self.playing_until = min(self.playing_until, time.monotonic() + self.cancel_seconds)
             elif path == "user/robot-mode":
                 self.mode = body["robot_mode"]
+            elif path == "vision/detection":
+                self.seeing = body["enabled"]
             elif path == "behavior/pause":
                 self.paused = body["paused"]
             elif path not in ("behavior/random-action", "gait/stop"):

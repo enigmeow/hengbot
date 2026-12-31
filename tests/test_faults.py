@@ -217,6 +217,22 @@ class ExpectedPosture(FaultTest):
         self.check(self.dog.run(parse("sit")[0]), DONE, completed=(TRANSITIONS[LIE, SIT],))
 
 
+class Landing(FaultTest):
+    def after_the_move(self, answers):
+        """Give these upright readings once the first move has ended, then real ones."""
+        real, answers = self.robot.upright, iter(answers)
+        self.robot.upright = lambda: next(answers, real()) if self.fake.played() and not self.robot.playing() else real()
+
+    def test_a_jolt_on_landing_is_not_a_fall(self):
+        self.after_the_move([False, False])
+        self.check(self.run_words("sit"), DONE, completed=(SIT_DOWN,))
+
+    def test_a_dog_that_stays_down_has_fallen(self):
+        self.after_the_move([False] * 50)
+        self.check(self.run_words("sit then stand"), FAILED, "fell over")
+        self.assertEqual(self.fake.played(), [SIT_DOWN])
+
+
 class Unreliable(FaultTest):
     def test_a_bug_during_a_move_stops_the_dog(self):
         self.fake.action_seconds, real = 5, self.robot.playing

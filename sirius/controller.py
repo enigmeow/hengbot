@@ -259,10 +259,19 @@ class Controller:
         self.robot.play(f"{self.base}/{name}", self.torques[name] or DEFAULT_TORQUE)
         if not self._finished(name, cancel):
             return False
-        if not self.robot.upright():
+        if self._fell():
             raise RobotError("The dog fell over")
         if not matches(self.robot.pose(), after):
             raise RobotError(f"{name} did not end in the {after} pose")
+        return True
+
+    def _fell(self, checks=5, gap=0.1):
+        """Not upright in every check. One bad reading can be just the jolt of landing, as on 2026-12-31."""
+        for i in range(checks):
+            if i:
+                time.sleep(gap)
+            if self.robot.upright():
+                return False
         return True
 
     def _finished(self, name, cancel):
