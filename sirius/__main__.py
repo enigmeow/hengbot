@@ -1,4 +1,4 @@
-"""Command line: python3 -m sirius {status,do,hear,talk}"""
+"""Command line: python3 -m sirius {status,do,type,hear,mics,talk}"""
 import argparse
 import os
 import sys
@@ -11,6 +11,7 @@ from .commands import COMMANDS, STOP, parse
 from .controller import Controller
 from .fake import FakeRobot
 from .keys import Keys, wait_for_end
+from .poses import STAND, matches
 from .robot import DEFAULT_HOST, Robot, RobotError, Unreachable
 
 LOW_BATTERY = 0.3
@@ -59,6 +60,11 @@ def finish(controller, args):
         controller.stop()
     if not controller.took_over:
         return
+    try:
+        if not matches(controller.robot.pose(), STAND):
+            print("The dog is not standing, so the next session can't take over. Switch it off and on first.")
+    except RobotError:
+        pass
     if args.resume_autonomy:
         controller.robot.set_autonomy(True)
         print("Autonomous behaviour is back on.")
@@ -88,6 +94,25 @@ def cmd_do(robot, args):
             return 1
         if handle(controller, text):
             controller.wait()
+    finally:
+        finish(controller, args)
+
+
+def cmd_type(robot, args):
+    """Typed commands in one session. Stop works while the dog is moving."""
+    show_status(robot)
+    confirm(args)
+    controller = Controller(robot)
+    try:
+        if not controller.prepare():
+            return 1
+        print("Say: " + ", ".join(c.name for c in COMMANDS) + ", or stop. quit ends. Say stand before you quit.", flush=True)
+        for line in sys.stdin:
+            if line.strip().lower() in ("q", "quit", "exit"):
+                break
+            if line.strip():
+                handle(controller, line)
+                sys.stdout.flush()
     finally:
         finish(controller, args)
 
@@ -211,6 +236,7 @@ def main(argv=None):
     p = sub.add_parser("do", parents=[options], help='run typed words, such as: do "sit then shake"')
     p.add_argument("words", nargs="+")
     p.set_defaults(run=cmd_do)
+    sub.add_parser("type", parents=[options], help="type commands one at a time").set_defaults(run=cmd_type)
     p = sub.add_parser("hear", parents=[options], help="show what recordings would do, without moving")
     p.add_argument("files", nargs="+")
     p.set_defaults(run=cmd_hear)

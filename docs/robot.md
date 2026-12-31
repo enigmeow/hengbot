@@ -12,6 +12,11 @@ Observed on 2026-12-31 unless marked otherwise.
 | Hostname | `hengbot` |
 | Address | 192.168.2.152, by DHCP on the IoT Wi-Fi (VLAN 2, 192.168.2.0/24). May change. |
 | Update channel | `default` |
+| Computer | Hobot X3 CM (the RDK X3 family), aarch64, 4 cores, 3.8 GiB RAM |
+| System | Ubuntu 22.04.4, kernel 4.14.87 |
+| Storage | 29 GB, about 19 GB free; no swap |
+| Python on the robot | 3.10.12 |
+| Load | 14.7 on 4 cores about 14 minutes after boot, 13.5% CPU idle in one 3-second sample |
 | Clock | Synced over NTP; time zone Asia/Shanghai, so log times are 14 hours ahead of US Central (standard time) |
 | Edition, hardware batch | Unknown |
 
@@ -24,7 +29,7 @@ How the version was found: `GET /api/v1/logs/ota_update_node`. The log ends with
 | 8088 | open | REST API, `/api/v1` |
 | 8765 | open | WebSocket commands and events (not yet used here) |
 | 8080 | open | MJPEG camera, `/video_stream` |
-| 22 | open | SSH, OpenSSH 8.9p1 on Ubuntu (login not tried) |
+| 22 | open | SSH, OpenSSH 8.9p1 on Ubuntu; root login works |
 | 8766 | closed from the network | The robot's log shows its WebRTC streamer on 127.0.0.1:8766 |
 | 5173, 10710 | closed | Hotspot web UI; retired v1.0 API |
 | UDP 8768 | not tested | Owner-reported pose and LED streaming |
@@ -39,6 +44,26 @@ How the version was found: `GET /api/v1/logs/ota_update_node`. The log ends with
 - USB-C: tail is charging/data (30 W or more USB-PD); two head ports are debug/expansion, with no source saying which is which
 
 Spec conflicts between sources are in the [report](../reports/Hengbot%20Sirius%20programming%20guide.md).
+
+## Programs on the robot
+
+Seen over SSH by a second Claude session on 2026-12-31, at one moment only.
+
+- `core_api_node` serves ports 8088, 8080 and 8765. `user_interface` serves UDP 8768.
+- `ffplay` holds UDP 9000 and 9001; the reason is unknown.
+- `picoclaw` and `picoclaw_bridge` run all the time. From its name and the `/skill/*` routes, picoclaw is probably the vendor's AI agent (inferred).
+- Busiest, as a share of one core: `core_api_node` 35%, `action_player` 23%, `modbus_driver` 22%, `control_node` 22%, `picoclaw_bridge` 18%. There is probably little room for heavy work on the robot itself, so ours runs on the Mac.
+- `/root/run.sh` sets files under `/root` to mode 755, except hidden ones. When it runs is unknown.
+
+## Files in `/root`
+
+Listed read-only over SSH on 2026-12-31; contents not opened except `VERSION` (2.4.5).
+
+- `sirius_ros2/`: `config`, `install`, `launch`
+- `material/`: `actions`, `audio`, `gif`, `image`, `lottie`, `sequences`, `uploads`
+- `esp32_burn/`: from its name, probably for flashing the joint controller. Do not run anything in it
+- `cyclonedds.xml`: ROS 2 uses CycloneDDS
+- Also `config.cfg`, `drivers`, `models`, `nats_jetstream`, `run.sh`, `system_configs_source`, `tools`, `README.md`
 
 ## Behaviour seen here
 

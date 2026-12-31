@@ -54,8 +54,17 @@ def flatten(body, feet, head=None):
 
 def _worst(pose, posture):
     """How far a pose is from a posture; over 1 is too far. Missing numbers count as too far."""
-    return max(abs(pose.get(k, math.inf) - v) / (MAX_LENGTH if "tran" in k or k[-2:] in (" x", " y", " z") else MAX_ANGLE)
+    return max(abs(pose.get(k, math.inf) - v) / (MAX_LENGTH if _is_length(k) else MAX_ANGLE)
                for k, v in POSES[posture].items())
+
+
+def _is_length(name):
+    return "tran" in name or name[-2:] in (" x", " y", " z")
+
+
+def moved(a, b):
+    """Has the body or a foot moved between two poses? The head doesn't count."""
+    return any(abs(a.get(k, math.inf) - b.get(k, math.inf)) > (1 if _is_length(k) else 0.02) for k in POSES[STAND])
 
 
 def matches(pose, posture):

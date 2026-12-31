@@ -1,5 +1,6 @@
 """A pretend robot that speaks enough of the REST API to test against. It moves nothing."""
 import json
+import math
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -17,6 +18,8 @@ class FakeRobot:
         self.playing_until, self.mode, self.paused = 0, "ground", False
         self.file, self.gravity = "", 10.0
         self.cancel_seconds = 0  # the real robot can take 2 to 3 seconds to stop
+        self.sway = 0  # moves on its own by this much while its status says idle, until paused
+        self.sways_when_paused = False
         self.unsafe = []  # moves that started from the wrong pose
         self.ignored = []  # moves requested while another was running
         self.put(STAND)
@@ -87,7 +90,10 @@ class FakeRobot:
         """Moves steadily from start to end, and stays where a stop left it."""
         done = (min(time.monotonic(), self.playing_until) - self.began) / self.action_seconds if self.began else 1
         done = max(0, min(1, done))
-        return {k: v + (self.end[k] - v) * done for k, v in self.start.items()}
+        pose = {k: v + (self.end[k] - v) * done for k, v in self.start.items()}
+        if self.sway and (self.sways_when_paused or not self.paused):
+            pose["body tran_z"] += self.sway * math.sin(time.monotonic() * 20)
+        return pose
 
     def _transform(self):
         pose, feet = self.pose(), {}

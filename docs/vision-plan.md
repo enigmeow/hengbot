@@ -1,0 +1,98 @@
+# Plan: watching the dog with a camera
+
+**Goal:** code on the Mac that sees, live, what the dog is really doing, and compares it with what we asked for and what the dog reports.
+
+**Why:** the dog's API describes what it was told to do. On 2026-12-31 it reported "idle" while getting up by itself. Nothing we had could see that.
+
+## Principles
+
+- The live code does the watching. Claude looks at saved frames and logs afterwards and cannot react to a fall.
+- Seeing and moving stay separate. `vision/` only watches until stage 4. It never starts a move at any stage.
+- "I can't see it" is a result of its own, never treated as "fine".
+- No claim about speed or accuracy until it is measured with this camera and this dog.
+- It does not replace a person within reach: the dog can take 2 to 3 seconds to stop.
+
+## Privacy
+
+- The camera runs only while a command the user agreed to is running.
+- Recordings stay in `recordings/`, which git ignores. Frames Claude looks at are sent to Claude. Keep people and private things out of view.
+
+## Setup
+
+1. Camera fixed, side-on, seeing the dog's **left** side (its head points left in the picture), with room above it for standing.
+2. Plain light background, secured and clear of the mat. Move red, black and loose things out of view.
+3. Clear the mat, then `.venv/bin/python -m vision background`. After that, don't touch the camera, background or lights. If anything shifts, do this step again.
+4. Dog on the mat, then `.venv/bin/python -m vision watch` (`--seconds 20`, `--no-window`, `--no-video`). It saves a video, a log and a last picture in `recordings/`.
+
+### Optional markers, for checking accuracy
+
+Two printed markers of the same size:
+
+| Marker | Where | Gives |
+|---|---|---|
+| 1, body | Flat on the left side of the body, upright, clear of legs, joints, vents and sensors | Height, tilt, movement |
+| 0, floor | Standing upright on the floor, facing the camera, about as far away as the dog | Floor level, camera tilt |
+
+The known marker size turns pixels into millimetres. This is only accurate side-on and at the marker's distance.
+
+## First look, 2026-12-31: try without markers first
+
+The C920 looks down on the dog on a black foam mat. One photo, dog switched off and lying down.
+
+- **Colour does not separate the dog from the mat:** both are dark grey.
+- **Fine detail does.** The mat is smooth and the dog is not. A simple detail filter outlined the whole dog, with a few bumps from its cable and a mat seam. Edges of the mat also showed up and were rejected because they touch the picture's border.
+- Brightness was steady and the camera gave 29.6 frames a second. The first frames are nearly black. The filter took 300 ms a frame, unoptimised: too slow for live use as it is.
+
+So the first choice is now no markers: compare each frame with a picture of the empty mat, then learn stand, sit and lie from frames labelled with the dog's own pose data. The printed markers stay as a way to check accuracy.
+
+From above, position, direction and falls onto a side should be easy, but **height cannot be measured directly**. A lower, slanted or side view would show standing against lying better.
+
+## Second look, 2026-12-31: side view, and the red rings
+
+The camera now looks side-on from farther back: a good view with little behind the dog. The dog has a red ring on each left leg joint, which could give body tilt and height without printed markers.
+
+Tried on one photo and worsened copies of it (dimmer, grainier, blurred):
+
+- The rings are pinkish red and the wood floor is brownish red, so they can be told apart. The front ring always stood out.
+- The back ring is washed out by glare. It scored about the same as the background (1.1 times it in the plain photo, less when blurred or grainy).
+- Three versions of a ring finder failed. Two picked the wrong things in this photo, so none was kept.
+
+**Conclusion:** do not search the whole picture for red. First find the dog by comparing with a picture of the empty mat, then look for the rings only on the dog. Also try 1920x1080 and softer light on the back ring.
+
+## Third look, 2026-12-31: comparing with the empty mat works
+
+With a white blanket behind the mat and a picture of the empty mat, tested on one real photo of the lying dog and worsened copies of it:
+
+- The outline followed the whole dog, at 6 ms a frame. Nothing was found on the empty mat.
+- Looking for red only inside the outline found both rings and nothing else in all 9 versions tried (dimmer, brighter, grainy, blurred, shifted).
+- A bumped camera is noticed from 3 pixels up, by comparing the picture's corners.
+
+`vision/outline.py`, `vision/rings.py` and `python -m vision background` / `watch` now do this. **Not tested yet:** live video, a moving dog, a standing dog, and naming stand, sit and lie. `watch` only says still, moving, no dog seen, or that the picture can't be trusted. The marker tools (`sheet`, `markers`) stay for checking accuracy.
+
+## Stages
+
+Each stage must pass before the next starts. **Now:** stage 0 passes, for markers and for the outline and rings. Stage 1 has worked on still photos only; the live test has not been run. Because the markerless method came first, most of stage 5 is being done early: what remains is naming poses from the outline and rings.
+
+| Stage | Build | Passes when |
+|---|---|---|
+| 0. Drawn video | Camera reader, marker tracking, naming of states, log, recording | Tests pass on computer-drawn scenes, including blocked and missing markers |
+| 1. Dog switched off | Live view with the real camera | Tilting and lifting it by hand gives matching angles and heights; frame rate and delay measured |
+| 2. Dog moving, watch only | Record every test move; log camera, command and dog side by side | It names stand, sit and lie correctly for moves the user confirms by eye |
+| 3. Agreement check | Refuse to **start** a move if camera and dog disagree | A staged disagreement is refused; no false refusals in a normal session |
+| 4. Stop on trouble | Send stop on a fall or on leaving the area | Tested in simulation, then with a harmless staged trigger; false stops counted |
+| 5. No markers | Train a pose recogniser on frames labelled by stages 1 to 3 | Matches the markers on sessions it was not trained on |
+| 6. Improving moves | Try gentle custom moves, measure slip and wobble, adjust | Separate plan and agreement first |
+
+## States
+
+These are the marker version's states (`vision/states.py`). `watch` does not name poses yet. Standing, sitting, lying, moving, fallen, not visible, and other. Height is measured against a standing reference taken at the start. Expected values come from the dog's own action files (`sirius/poses.py`): lying is 121 lower than standing, sitting is 82 lower with the nose up about 35 degrees. Limits are first guesses until stage 2.
+
+## Known risks
+
+- The outline includes some mat and shadow around the dog, so its box is slightly too big. The cable can join it.
+- Two rings are only visible from the dog's left side; turned away, there is no tilt.
+- People or hands in the picture become part of the outline, or are followed instead of the dog.
+- A side marker cannot tell a dog lying on its side from one turned away. Both show as not visible. A second marker on its back or a second camera may be needed.
+- Markers can come loose or be blocked by a leg.
+- Motion blur in dim light.
+- A stop halfway through a move may be worse than letting it finish. Stage 4 has to settle when to stop.

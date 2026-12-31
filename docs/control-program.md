@@ -11,6 +11,7 @@ Run from the repo folder, with the dog on the floor, unplugged and within reach.
 ```bash
 python3 -m sirius status                          # read-only
 python3 -m sirius do "look left then look right"  # typed
+python3 -m sirius type                            # typed, one session
 python3 -m sirius talk                            # voice
 python3 -m sirius talk --simulate                 # practise without the dog
 python3 -m sirius mics                            # list microphones and sound levels
@@ -49,7 +50,7 @@ macOS asks for microphone access for the terminal app the first time. The microp
 
 Postures matter: playing an action from the wrong posture can flip the dog. The controller never assumes the posture. Before every move it reads the pose the dog is told to hold (`/transform/status`), compares it with the pose that move starts from, and refuses if they differ. It checks again at the end. This is the commanded pose, not a measurement, so it also checks with the IMU that the dog is upright.
 
-If the pose is not one of the four in `poses.py`, for example after a stop midway, nothing moves. Switch the dog off and on: it stands up by itself when it starts. We never play the reset action, which assumes the dog is already standing.
+If the pose is not one of the four in `poses.py`, for example after a stop midway, nothing moves. Switch the dog off and on: it stands up by itself when it starts. It takes over only from standing, and only once the pose has held still for 2 seconds after its own behaviour is paused. `/action/status` cannot show that, because it leaves out the dog's own actions. So say "stand" before you quit. We never play the reset action, which assumes the dog is already standing.
 
 Switched off until their poses are understood: shake left and sleep. A stop can take 2 to 3 seconds to take effect.
 

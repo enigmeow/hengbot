@@ -83,6 +83,16 @@ python3 -m sirius talk --mic "part of its name"
 
 In `talk`, hold **space** to speak. **s** stops and **q** quits. The program turns off the dog's autonomous behaviour and leaves it off unless you pass `--resume-autonomy`. All options, the design and how to add commands are in [docs/control-program.md](docs/control-program.md).
 
+### Watch it with a camera (early)
+
+`vision/` finds the dog in a fixed camera's picture by comparing it with the empty floor, and measures its tilt from the red rings on its legs. It only watches. So far it has worked on still photos and drawn scenes, not live. It needs `ffmpeg` and macOS; setup is in [docs/vision-plan.md](docs/vision-plan.md).
+
+```bash
+uv venv && uv pip install -r vision/requirements.txt
+.venv/bin/python -m vision background        # with the floor empty
+.venv/bin/python -m vision watch
+```
+
 ## Documentation
 
 | Read this | For |
@@ -92,6 +102,7 @@ In `talk`, hold **space** to speak. **s** stops and **q** quits. The program tur
 | [REST API](docs/rest-api.md) and [all routes](docs/rest-routes.md) | Payloads, responses, motion, camera |
 | [Built-in actions](docs/actions.md) | Every action file on the robot |
 | [Other interfaces](docs/websocket-udp-ros.md) | WebSocket, UDP and ROS 2, not tested here |
+| [Camera plan](docs/vision-plan.md) | Watching the dog with a camera |
 | [Troubleshooting](docs/troubleshooting.md) | Symptoms and fixes |
 | [Ecosystem](docs/ecosystem.md) | Other projects, vendor docs and community |
 | [Programming guide](reports/Hengbot%20Sirius%20programming%20guide.md) | The long version, with sources |

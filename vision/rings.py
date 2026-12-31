@@ -1,0 +1,69 @@
+"""Find the red rings on the dog's left leg joints, inside its outline.
+
+Seen from its left side with the head on the left, the front joint is the left ring.
+Searching the whole picture for red does not work: see docs/vision-plan.md.
+"""
+import math
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+RADII = (6, 7.5, 9.5, 12, 15)  # in the half-size picture
+MIN_SCORE = 4.5  # the real rings scored 6.7 to 9.7, and nothing else on the dog reached 3
+APART = 25  # half-size pixels; closer hits are the same ring
+
+
+@dataclass(frozen=True)
+class Rings:
+    front: tuple  # middle of each ring, in full-size pixels
+    back: tuple
+    score: float  # of the weaker ring
+
+    @property
+    def spacing(self):
+        return math.dist(self.front, self.back)
+
+    @property
+    def tilt(self):
+        """Degrees, front higher than back is positive. Includes any camera tilt."""
+        return math.degrees(math.atan2(self.back[1] - self.front[1], self.back[0] - self.front[0]))
+
+
+def redness(frame):
+    """Pink-red counts, brown-red does not: in brown, green is well above blue."""
+    blue, green, red = cv2.split(cv2.GaussianBlur(frame, (0, 0), 1.0).astype(np.float32))
+    typical = max(20.0, float(np.mean(green[::8, ::8])))  # so dim light matters less
+    return (red - cv2.max(green, blue) - cv2.absdiff(green, blue)) * (120 / typical)
+
+
+def _kernel(radius):
+    """Average on the ring minus average of what surrounds it. Rings may look broken."""
+    reach = math.ceil(radius * 2)
+    y, x = np.mgrid[-reach:reach + 1, -reach:reach + 1]
+    r = np.hypot(x, y)
+    ring = (abs(r - radius) <= max(1.5, radius * 0.22)).astype(np.float32)
+    outside = ((r > radius * 1.45) & (r <= reach)).astype(np.float32)
+    return ring / ring.sum() - outside / outside.sum()
+
+
+_KERNELS = [_kernel(r) for r in RADII]
+
+
+def find_rings(frame, dog):
+    """Rings, or None unless exactly two places on the dog look like one."""
+    half = cv2.resize(frame, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+    red = np.clip(redness(half) - 5, 0, 30)
+    score = np.max([cv2.filter2D(red, cv2.CV_32F, k, borderType=cv2.BORDER_REPLICATE) for k in _KERNELS], axis=0)
+    score[cv2.dilate(dog.mask, np.ones((9, 9), np.uint8)) == 0] = 0
+    found = []
+    while len(found) < 3:
+        _, best, _, (x, y) = cv2.minMaxLoc(score)
+        if best < MIN_SCORE:
+            break
+        found.append((x * 2 + 0.5, y * 2 + 0.5, best))
+        cv2.circle(score, (x, y), APART, 0, -1)
+    if len(found) != 2:
+        return None
+    front, back = sorted(found)
+    return Rings(front[:2], back[:2], min(front[2], back[2]))

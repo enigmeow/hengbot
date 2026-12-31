@@ -35,7 +35,7 @@ Menu gestures vary by firmware: swipe left from March 2026, long press from 2.5.
 
 ## SSH and ROS 2 (not tried here)
 
-Owners log in as `root` on port 22. No manual read so far gives owners the password; ask support@hengbot.com. Owners advise adding an SSH key and then changing the password, and warn that vendor update tools expect the original.
+Owners log in as `root` on port 22, and this works on our robot. The password is deliberately not in these docs. No manual read so far gives owners the password; ask support@hengbot.com. Owners advise adding an SSH key and then changing the password, and warn that vendor update tools expect the original.
 
 ```bash
 source /opt/ros/humble/setup.bash

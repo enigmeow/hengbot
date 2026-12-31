@@ -21,7 +21,7 @@ class ControllerTest(unittest.TestCase):
         self.assertTrue(self.dog.prepare())
 
     def controller(self):
-        return Controller(self.robot, log=self.log.append, poll=0.01, start_grace=0.2, settle=0.03)
+        return Controller(self.robot, log=self.log.append, poll=0.01, start_grace=0.2, settle=0.03, takeover=0.2)
 
     def do(self, text, wait=True):
         started = self.dog.submit(parse(text)[0])
@@ -47,10 +47,8 @@ class Moving(ControllerTest):
             self.assertGreater(len(self.fake.played()), count, text)
         self.assertEqual((self.fake.unsafe, self.log), ([], []))
 
-    def test_first_real_session_works_as_separate_runs(self):
+    def test_first_real_session(self):
         for text, posture in (("look left", STAND), ("look right", STAND), ("sit", SIT), ("stand", STAND), ("lie down", LIE), ("stand", STAND)):
-            self.dog = self.controller()
-            self.assertTrue(self.dog.prepare())
             self.do(text)
             self.assertEqual(self.posture(), posture, text)
         self.assertEqual((self.fake.unsafe, self.log), ([], []))
@@ -138,13 +136,29 @@ class Refusing(ControllerTest):
 
     def test_prepare_sends_nothing_if_not_standing(self):
         halfway = {k: (v + POSES[LIE][k]) / 2 for k, v in POSES[STAND].items()}
-        for pose, gravity, busy in ((halfway, 10, False), (STAND, -9, False), (STAND, 0, False), (LIE, 10, True)):
+        for pose, gravity, busy in ((halfway, 10, False), (STAND, -9, False), (STAND, 0, False), (LIE, 10, True), (LIE, 10, False), (SIT, 10, False)):
             self.fake.put(pose)
             self.fake.gravity, self.fake.playing_until = gravity, time.monotonic() + 9 if busy else 0
             sent = len(self.fake.calls)
             dog = self.controller()
             self.assertFalse(dog.prepare())
             self.assertEqual((len(self.fake.calls), dog.took_over), (sent, False))
+
+    def test_takes_over_a_dog_that_sways_until_paused(self):
+        self.fake.paused, self.fake.sway = False, 10
+        self.assertTrue(self.controller().prepare())
+
+    def test_refuses_a_dog_that_keeps_moving_while_its_status_says_idle(self):
+        self.fake.sway, self.fake.sways_when_paused = 5, True  # small enough to match standing
+        dog, real = self.controller(), Controller._settled
+        dog._settled = lambda **k: real(dog, **{**k, "timeout": 0.6})
+        self.assertFalse(dog.prepare())
+        self.do_with(dog, "sit")
+        self.assertEqual(self.fake.played(), [])
+
+    def do_with(self, dog, text):
+        dog.submit(parse(text)[0])
+        dog.wait(5)
 
     def test_does_not_move_when_tipped_over(self):
         self.fake.gravity = 0.5

@@ -4,7 +4,7 @@ import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-WORKERS = 6
+WORKERS = 8
 
 
 def names(suite):
@@ -17,6 +17,9 @@ def run(name):
 
 
 jobs = list(names(unittest.defaultTestLoader.discover("tests", top_level_dir=".")))
+if absent := [n for n in jobs if "ModuleSkipped" in n]:  # a file whose needs are not installed
+    jobs = [n for n in jobs if n not in absent]
+    print("NOT RUN, needs OpenCV (use .venv/bin/python):", ", ".join(n.split(".", 3)[-1] for n in absent))
 with ThreadPoolExecutor(WORKERS) as pool:
     results = list(pool.map(run, jobs))
 failed = [(n, r.stderr) for n, r in results if r.returncode]

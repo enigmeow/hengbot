@@ -10,7 +10,7 @@ import threading
 import time
 
 from .commands import plan
-from .poses import STAND, identify, matches
+from .poses import STAND, identify, matches, moved
 from .robot import RobotError
 
 DEFAULT_TORQUE = 1500  # used only when the robot lists none
@@ -20,11 +20,13 @@ HELP = "Switch it off, then on again: it stands up by itself when it starts."
 
 
 class Controller:
-    def __init__(self, robot, log=print, poll=0.1, start_grace=2.0, max_action=90, settle=0.7):
+    def __init__(self, robot, log=print, poll=0.1, start_grace=2.0, max_action=90, settle=0.7, takeover=2.0):
         self.robot, self.log = robot, log
         self.poll, self.start_grace, self.max_action, self.settle = poll, start_grace, max_action, settle
         self.base, self.torques = "", {}
-        self.took_over = False
+        self.takeover = takeover  # longer, to catch a slow sway at its turning point
+        self.took_over = False  # we changed its mode or paused its behaviour
+        self.ready = False  # and it then stood still, so commands are allowed
         self.epoch = 0  # goes up with every stop
         self._lock = threading.RLock()
         self._cancel = threading.Event()
@@ -32,16 +34,13 @@ class Controller:
 
     def prepare(self):
         """Take over from the robot's own behaviour. Returns False, having sent nothing, if it can't."""
+        self.ready = False
         self.base, self.torques = self.robot.actions()
         if not self.robot.upright():
             self.log("The dog is not upright. " + HELP)
             return False
-        pose = self.robot.pose()
-        posture = identify(pose)
-        if posture and posture != STAND and self._settled(timeout=2):
-            self.took_over = True
-            return True  # still sitting or lying from last time, with its own behaviour paused
-        if pose["body tran_z"] < STANDING_HEIGHT:
+        if self.robot.pose()["body tran_z"] < STANDING_HEIGHT:
+            # It may be sitting or lying from our last session, or acting on its own: we can't tell.
             # Pausing its behaviour can make it play its own reset, which assumes it is standing.
             self.log("The dog is not standing, so I won't take over. " + HELP)
             return False
@@ -49,21 +48,25 @@ class Controller:
         self.robot.stop()
         self.robot.set_mode("desktop")
         self.robot.set_autonomy(False)
-        if self._settled() and matches(self.robot.pose(), STAND):
+        if self._settled(quiet=self.takeover) and matches(self.robot.pose(), STAND):
+            self.ready = True
             return True
         self.log("The dog did not settle into its standing pose, so I won't move it. " + HELP)
         return False
 
-    def _settled(self, timeout=10, cancel=None):
-        """Wait until nothing has been playing for a moment."""
-        deadline, quiet_since = time.monotonic() + timeout, None
+    def _settled(self, timeout=10, cancel=None, quiet=None):
+        """Wait until nothing is playing and the pose has held still for a moment.
+
+        The pose matters because the robot does not report its own actions as playing.
+        """
+        quiet = self.settle if quiet is None else quiet
+        deadline, since, still = time.monotonic() + timeout, None, None
         while time.monotonic() < deadline and not (cancel and cancel.is_set()):
             now = time.monotonic()
-            if self.robot.playing():
-                quiet_since = None
-            elif quiet_since is None:
-                quiet_since = now
-            elif now - quiet_since >= self.settle:
+            playing, pose = self.robot.playing(), self.robot.pose()
+            if playing or still is None or moved(still, pose):
+                since, still = now, pose
+            elif now - since >= quiet:
                 return True
             time.sleep(self.poll)
         return False
@@ -79,6 +82,9 @@ class Controller:
         """
         epoch = self.epoch if epoch is None else epoch
         with self._lock:
+            if not self.ready:
+                self.log("  I have not taken over the dog, so I won't move it.")
+                return False
             if self.busy:
                 self.log("  Still busy, so I ignored that. Press s to stop it.")
                 return False

@@ -18,6 +18,8 @@
 
 `/motor/torque`, `/motor/mode`, `/motor/thermal-protection`, `/factory-test/*`, `/network/forget`, `/network/connect`, `/action-file/delete`
 
+The vendor marks 99 of the 110 routes `expose_to_ai: true`, including `/ota/start`, `/ota/rollback`, `/motor/torque`, `/network/forget` and `/action-file/delete`. That flag is **not** a list of safe routes.
+
 ## Firmware
 
 **Stay on 2.4.5.** Never call `/ota/start`, `/ota/rollback` or `/ota/server-url`, or accept an on-screen update, unless the user asks and has a recovery kit.

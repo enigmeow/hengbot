@@ -67,6 +67,31 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - Removed our own use of the reset action. Switched off shake left and sleep.
 - **Not yet known:** whether `/transform/status` keeps showing a move's last frame once it ends on the real dog. If not, moves will be refused, not played wrongly.
 
+## 2026-12-31, read-only SSH look (by a second Claude session)
+
+- Root login works on 2.4.5. `/root/VERSION` reads 2.4.5. System details and the `/root` layout are in [robot.md](robot.md).
+- That session reports that it wrote nothing and restarted nothing. Its second look, also read-only, added the programs and load in robot.md. The only remote connection at that moment was its own; that does not show the dog never contacts outside servers.
+
+## 2026-12-31, first real run of the pose check: refused, nothing sent
+
+- "Look left" was attempted at 33% battery. The dog was lying down by itself, so `prepare()` refused and sent no commands.
+- **`/action/status` does not show the dog's own actions.** It said idle with an empty file name while the player's log shows `stand_lowbattery_idle`. "Not playing" therefore does not mean the dog is still.
+- **Gap in our code:** `prepare()` accepts a dog that is sitting or lying and "not playing" as left over from our last command, without pausing its behaviour. This dog held the exact lying pose for about 0.9 s while acting on its own, so a slightly later start could have been accepted. Fixed the same day, tested on the simulated dog only: it takes over only from standing, and "settled" now also means the pose is holding still.
+- With a low battery the dog switches to its own low-battery behaviour: it lies down, grooms and gets up by itself.
+- The player blends into a move's first pose: the commanded pose slid smoothly from the end of grooming to lying over about 2 s, then stood up in about 0.7 s.
+- Not answered yet: whether the last frame is kept after one of our moves, and whether swaying stops once its behaviour is paused.
+
+## 2026-12-31, read-only pose and timing checks (by the second session)
+
+- With the dog's own behaviour on and `/action/status` idle, the commanded body height swayed from 138.8 to 158.4 in 9 samples over about 2 minutes. `poses.identify()` returned None in 6 of the 9 (standing score 1.06 to 1.52; over 1 is refused). Not measured with its behaviour paused. Do not loosen the tolerance to get round this without looking at the data.
+- 655 `GET /action/status` requests: no errors, median 22 ms, slowest 135 ms.
+
+## 2026-12-31, camera: still photos of the dog, switched off
+
+- Comparing with a picture of the empty mat outlined the whole lying dog, and both red leg rings were found inside the outline. Searching the whole picture for red had failed. Details in [vision-plan.md](vision-plan.md).
+- The camera program sends nothing to the dog. It has not been run live, and has not seen the dog move, stand or sit.
+- All 71 tests pass, on drawn scenes and the simulated dog.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
@@ -80,7 +105,8 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 
 ## Next steps
 
-1. With the dog charged and off the charger, retest one typed command at a time before using `talk` again.
-2. React to something, such as turning the head toward a detected face.
-3. After 2027-01-02, recheck the vendor portal for the Core API reference, pose units and update guidance.
-4. Ask Hengbot support for a recovery kit that matches 2.4.5.
+1. Camera live test, with the dog switched off: still, lifted gently by hand, still again.
+2. With the dog charged to at least 80% and unplugged, retest one typed command at a time, starting with "look left", before using `talk` again. The fixed program has not yet moved the real dog.
+3. React to something, such as turning the head toward a detected face.
+4. After 2027-01-02, recheck the vendor portal for the Core API reference, pose units and update guidance.
+5. Ask Hengbot support for a recovery kit that matches 2.4.5.
