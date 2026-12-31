@@ -38,7 +38,7 @@ macOS asks for microphone access for the terminal app the first time. The microp
 | File | Role |
 |---|---|
 | `commands.py` | Commands, phrases, postures and transitions. No I/O |
-| `controller.py` | Runs steps in the background; stop and replace logic |
+| `controller.py` | Runs steps in the background; stop and posture logic |
 | `robot.py` | REST client |
 | `speech.py` | Microphone and Whisper |
 | `keys.py` | Hold-to-talk key |
