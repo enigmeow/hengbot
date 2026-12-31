@@ -7,7 +7,7 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 - Robot: `hengbot`, 192.168.2.152 (DHCP, may change). REST base: `http://192.168.2.152:8088/api/v1`, no authentication.
 - Alive check: `curl --max-time 5 http://192.168.2.152:8088/api/v1/system/ping`
 - Our program: `python3 -m sirius talk` (voice), `do "sit then shake"` (typed), `status`. Add `--simulate` for a pretend dog.
-- Tests: `python3 -m unittest`. They use the pretend dog and never contact the real one.
+- Tests: `python3 -m tests` (parallel, about 6 s). They use the pretend dog and never contact the real one.
 - Panel: `python3 -I tools/sirius-control-panel/sirius-panel.py 192.168.2.152`, then http://localhost:8777
 - If it is unreachable, check for a VPN first: `route -n get 192.168.2.152` should say `en0`.
 

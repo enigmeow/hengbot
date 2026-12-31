@@ -1,1 +1,4 @@
 __pycache__/
+action_files/
+.env
+.env.*

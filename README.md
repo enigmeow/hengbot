@@ -5,11 +5,11 @@ Control a [Hengbot Sirius](https://www.kickstarter.com/projects/hengbot/sirius-t
 This is an unofficial hobby project. It is not affiliated with or endorsed by Hengbot.
 
 > [!WARNING]
-> **An earlier version of this program made a real dog jump violently and fall over.** Repeated voice commands cut moves off partway and forced a full-power reset on top of them. That has been fixed, but **the fixes have been tested only on a simulated dog so far.**
+> **An earlier version of this program made a real dog jump violently and fall over.** It lost track of the dog's posture and played a getting-up move on a dog that was most likely already standing, with repeated stops and resets on top. That has been fixed, but **the fixes have been tested only on a simulated dog so far.**
 >
 > - Try everything with `--simulate` first.
 > - Run the real dog on a non-slip floor, unplugged, with clear space around it and someone within reach. Keep fingers away from the legs.
-> - **There is no network emergency stop.** A stop command can be lost or arrive late. To cut power, hold the back button for 3 seconds while supporting the body.
+> - **There is no network emergency stop.** A stop command can be lost, and can take 2 to 3 seconds to work. To cut power, hold the back button for 3 seconds while supporting the body.
 >
 > The full account is in the [verification log](docs/verification-log.md). Use this at your own risk.
 
@@ -29,7 +29,7 @@ This is an unofficial hobby project. It is not affiliated with or endorsed by He
 
 You hold the space bar, say something like "sit then shake", and let go. Speech is recognised on the Mac by [whisper.cpp](https://github.com/ggml-org/whisper.cpp), with no cloud service. In rehearsal on an M1 Max, words were understood about 0.35 seconds after releasing the key.
 
-**Commands:** stand, sit, lie down, sleep, look left, look right, hello, wave, dance, stretch, bark, good dog, shake left, shake right, and stop. Up to three can be chained with "then".
+**Commands:** stand, sit, lie down, look left, look right, hello, wave, dance, stretch, bark, good dog, shake right, and stop. Up to three can be chained with "then".
 
 **It deliberately does not walk.** Walking commands are recognised and refused.
 
@@ -37,8 +37,8 @@ You hold the space bar, say something like "sit then shake", and let go. Speech 
 
 - Only stop interrupts a move. Anything else said while the dog is busy is ignored.
 - The robot's API answers "success" even when it ignores a request, so the program checks which action is really playing.
-- Playing an action from the wrong posture can flip the dog, so the program tracks posture and uses the robot's own transitions.
-- If the posture is unknown, as it is after a stop, nothing moves until you set the dog upright and ask for a reset.
+- Playing an action from the wrong posture can flip the dog. Before every move the program compares the pose the dog is holding with the pose that move starts from, and refuses if they differ.
+- If the pose is not one it knows, as after a stop midway, nothing moves until the dog has been restarted.
 - It checks that the dog is upright before each move.
 
 ### Requirements
@@ -61,7 +61,7 @@ git clone https://github.com/enigmeow/hengbot.git
 cd hengbot
 python3 -m sirius do --simulate "sit then shake"
 python3 -m sirius talk --simulate --mic default
-python3 -m unittest
+python3 -m tests
 ```
 
 ### Use it with a robot
@@ -81,7 +81,7 @@ python3 -m sirius mics                       # find your microphone
 python3 -m sirius talk --mic "part of its name"
 ```
 
-In `talk`, hold **space** to speak. **s** stops, **r** resets to standing and **q** quits. The program turns off the dog's autonomous behaviour and leaves it off unless you pass `--resume-autonomy`. All options, the design and how to add commands are in [docs/control-program.md](docs/control-program.md).
+In `talk`, hold **space** to speak. **s** stops and **q** quits. The program turns off the dog's autonomous behaviour and leaves it off unless you pass `--resume-autonomy`. All options, the design and how to add commands are in [docs/control-program.md](docs/control-program.md).
 
 ## Documentation
 

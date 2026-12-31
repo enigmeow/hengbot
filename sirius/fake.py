@@ -5,6 +5,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .commands import TRANSITIONS
+from .poses import LEGS, POSES, SIT_HAPPY, STAND, identify, matches
+
 ACTIONS = Path(__file__).resolve().parent.parent / "docs/robot/action-list-2.4.5.json"
 
 
@@ -12,9 +15,11 @@ class FakeRobot:
     def __init__(self, action_seconds=1.0):
         self.action_seconds, self.calls = action_seconds, []
         self.playing_until, self.mode, self.paused = 0, "ground", False
-        self.file, self.height, self.gravity = "", 151.5, 10.0
-        self.unsafe = []  # moves started while another was cut off, or from the wrong posture
-        self.posture = "stand"
+        self.file, self.gravity = "", 10.0
+        self.cancel_seconds = 0  # the real robot can take 2 to 3 seconds to stop
+        self.unsafe = []  # moves that started from the wrong pose
+        self.ignored = []  # moves requested while another was running
+        self.put(STAND)
         self._lock = threading.Lock()
         fake = self
 
@@ -50,7 +55,7 @@ class FakeRobot:
             "motor/temperature": dict.fromkeys(("front_left", "front_right", "back_left", "back_right"), 30),
             "action/status": {"is_playing": time.monotonic() < self.playing_until, "file_path": self.file},
             "sensor/imu": {"linear_acceleration": {"x": 0, "y": 0, "z": self.gravity}},
-            "transform/status": {"body": {"tran_z": self.height}},
+            "transform/status": self._transform(),
             "action/list": json.loads(ACTIONS.read_text())["data"],
         }.get(path)
 
@@ -59,14 +64,12 @@ class FakeRobot:
             self.calls.append((path, body))
             if path == "action/play":
                 if time.monotonic() < self.playing_until:
+                    self.ignored.append(body["file_path"])
                     return {}  # the real robot also says "success" when it ignores a request
                 self.file = body["file_path"]
-                self.playing_until = time.monotonic() + self.action_seconds
-                self._check_posture(self.file.rsplit("/", 1)[-1])
+                self._begin(self.file.rsplit("/", 1)[-1])
             elif path == "action/stop":
-                if time.monotonic() < self.playing_until:
-                    self.posture = "interrupted"
-                self.playing_until = 0
+                self.playing_until = min(self.playing_until, time.monotonic() + self.cancel_seconds)
             elif path == "user/robot-mode":
                 self.mode = body["robot_mode"]
             elif path == "behavior/pause":
@@ -75,15 +78,32 @@ class FakeRobot:
                 return None
         return {}
 
-    def _check_posture(self, name):
-        parts = name.split("_")
-        start = "sleep" if name.startswith("lie_sleep") else parts[0]
-        if start != self.posture:
-            self.unsafe.append((self.posture, name))
-        if "trans" in name:
-            self.posture = "sleep" if "_lie_sleep" in name else parts[2]
-        elif name.startswith("stand_default_returnPosition"):
-            self.posture = "stand"
+    def put(self, pose):
+        """Place it in a posture or pose, settled."""
+        self.start = self.end = POSES.get(pose, pose) if isinstance(pose, str) else pose
+        self.playing_until, self.began = 0, 0
+
+    def pose(self):
+        """Moves steadily from start to end, and stays where a stop left it."""
+        done = (min(time.monotonic(), self.playing_until) - self.began) / self.action_seconds if self.began else 1
+        done = max(0, min(1, done))
+        return {k: v + (self.end[k] - v) * done for k, v in self.start.items()}
+
+    def _transform(self):
+        pose, feet = self.pose(), {}
+        for leg in LEGS:
+            side = ("front" if "Front" in leg else "back") + ("_left" if "Left" in leg else "_right")
+            feet[side] = {axis: pose[f"{leg} {axis}"] for axis in "xyz"}
+        return {"body": {k[5:]: v for k, v in pose.items() if k.startswith("body ")}, "head": {}, "foot_points": feet}
+
+    def _begin(self, name):
+        pair = next((pair for pair, file in TRANSITIONS.items() if file == name), None)
+        begin, end = pair or (SIT_HAPPY if name.startswith("sit_happy") else name.split("_")[0],) * 2
+        now = self.pose()
+        if not matches(now, begin):
+            self.unsafe.append((identify(now), name))
+        self.start, self.end, self.began = now, POSES[end], time.monotonic()
+        self.playing_until = self.began + self.action_seconds
 
     def played(self):
         return [b["file_path"].rsplit("/", 1)[-1] for p, b in self.calls if p == "action/play"]

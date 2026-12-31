@@ -2,12 +2,13 @@ import threading
 import time
 import unittest
 
-from sirius.commands import RESET, SIT, STAND, TRANSITIONS, parse
+from sirius.commands import TRANSITIONS, parse
 from sirius.controller import Controller
 from sirius.fake import FakeRobot
+from sirius.poses import LIE, POSES, SIT, STAND, identify
 from sirius.robot import Robot, RobotError
 
-SIT_DOWN = TRANSITIONS[STAND, SIT]
+SIT_DOWN, LIE_DOWN, GET_UP = TRANSITIONS[STAND, SIT], TRANSITIONS[STAND, LIE], TRANSITIONS[LIE, STAND]
 
 
 class ControllerTest(unittest.TestCase):
@@ -16,8 +17,11 @@ class ControllerTest(unittest.TestCase):
         self.addCleanup(self.fake.close)
         self.log = []
         self.robot = Robot("127.0.0.1", self.fake.port, timeout=2)
-        self.dog = Controller(self.robot, log=self.log.append, poll=0.01, start_grace=0.2, settle=0.03)
-        self.dog.prepare()
+        self.dog = self.controller()
+        self.assertTrue(self.dog.prepare())
+
+    def controller(self):
+        return Controller(self.robot, log=self.log.append, poll=0.01, start_grace=0.2, settle=0.03)
 
     def do(self, text, wait=True):
         started = self.dog.submit(parse(text)[0])
@@ -25,88 +29,171 @@ class ControllerTest(unittest.TestCase):
             self.dog.wait(10)
         return started
 
+    def posture(self):
+        return identify(self.fake.pose())
+
     def said(self, words):
         self.assertIn(words, " ".join(self.log))
 
+
+class Moving(ControllerTest):
     def test_prepare_keeps_it_in_place(self):
-        self.assertEqual((self.fake.mode, self.fake.paused, self.dog.posture), ("desktop", True, STAND))
+        self.assertEqual((self.fake.mode, self.fake.paused, self.fake.played()), ("desktop", True, []))
 
-    def test_moves_only_through_safe_transitions(self):
-        for text in ("sit then shake", "lie down", "sleep", "dance", "sit", "lie down then look left"):
-            self.assertTrue(self.do(text), text)
-        self.assertEqual(self.fake.unsafe, [])
-        self.assertNotIn(RESET, self.fake.played())
+    def test_every_move_starts_from_its_own_pose(self):
+        for text in ("sit then shake", "lie down", "dance", "sit", "lie down then look left", "sit", "stand"):
+            count = len(self.fake.played())
+            self.do(text)
+            self.assertGreater(len(self.fake.played()), count, text)
+        self.assertEqual((self.fake.unsafe, self.log), ([], []))
 
-    # The fall on 2026-12-31: repeated commands cut moves off and forced a reset.
-    def test_repeated_commands_never_interrupt_a_move(self):
-        self.fake.action_seconds = 0.4
-        self.do("sit", wait=False)
-        for _ in range(10):
-            self.assertFalse(self.do("sit", wait=False))
-            time.sleep(0.02)
-        self.dog.wait(5)
-        self.assertEqual(self.fake.played(), [SIT_DOWN])
-        self.assertEqual((self.dog.posture, self.fake.unsafe), (SIT, []))
-        self.said("Still busy")
+    def test_first_real_session_works_as_separate_runs(self):
+        for text, posture in (("look left", STAND), ("look right", STAND), ("sit", SIT), ("stand", STAND), ("lie down", LIE), ("stand", STAND)):
+            self.dog = self.controller()
+            self.assertTrue(self.dog.prepare())
+            self.do(text)
+            self.assertEqual(self.posture(), posture, text)
+        self.assertEqual((self.fake.unsafe, self.log), ([], []))
 
-    # The other half of the fall: an ignored request was counted as done.
+    def test_already_there(self):
+        self.do("stand")
+        self.assertEqual(self.fake.played(), [])
+        self.said("Already there")
+
+    def test_never_sends_walking_or_update_commands(self):
+        for text in ("dance", "shake", "lie down", "stand"):
+            self.do(text)
+        allowed = {"action/play", "action/stop", "gait/stop", "behavior/pause", "behavior/random-action", "user/robot-mode"}
+        self.assertEqual({path for path, _ in self.fake.calls} - allowed, set())
+
+
+class Fall(ControllerTest):
+    """The fall on 2026-12-31."""
+
+    def test_replay(self):
+        # Repeats 0.2 s apart, with a robot that takes far longer than that to stop.
+        self.fake.action_seconds, self.fake.cancel_seconds = 0.3, 0.3
+        for text in ("lie down", "stand up"):
+            for _ in range(3):
+                self.do(text, wait=False)
+                time.sleep(0.02)
+            self.dog.wait(5)
+        self.assertEqual(self.fake.played(), [LIE_DOWN, GET_UP])
+        self.assertEqual((self.posture(), self.fake.unsafe), (STAND, []))
+
+    def test_getting_up_is_refused_when_already_standing(self):
+        with self.assertRaisesRegex(RobotError, "starts from the lie pose"):
+            self.dog._step(GET_UP, LIE, STAND, threading.Event())
+        self.assertEqual(self.fake.played(), [])
+
     def test_ignored_request_is_not_counted_as_done(self):
-        self.do("stretch")
         real = self.robot.play
 
         def crossed(path, torque):  # something else gets in first
-            self.fake.post("action/play", {"file_path": "/x/" + RESET})
+            self.fake.post("action/play", {"file_path": "/x/stand_default_yawn_brief.avi"})
             real(path, torque)
         self.robot.play = crossed
-        self.do("sit")
-        self.assertIsNone(self.dog.posture)
+        self.do("lie down then stand")
         self.said("instead of")
         self.assertIsNone(self.robot.playing())
+        self.assertNotIn(GET_UP, self.fake.played())
+
+    def test_pose_changed_by_something_else_mid_sequence(self):
+        real = self.robot.play
+
+        def play(path, torque):
+            real(path, torque)
+            time.sleep(0.05)
+            self.fake.end = POSES[STAND]  # it ends up standing, not lying
+        self.robot.play = play
+        self.do("lie down then sit")
+        self.assertEqual(self.fake.played(), [LIE_DOWN])
+        self.said("did not end in the lie pose")
+
+
+class Refusing(ControllerTest):
+    def test_new_command_is_refused_while_busy(self):
+        self.fake.action_seconds = 0.4
+        self.assertTrue(self.do("dance", wait=False))
+        self.assertFalse(self.do("sit", wait=False))
+        self.dog.wait(5)
+        self.assertEqual(len(self.fake.played()), 1)
+        self.said("Still busy")
+
+    def test_waits_for_the_dogs_own_action_to_end(self):
+        self.fake.playing_until = time.monotonic() + 0.3  # standing still, but busy
+        self.do("sit")
+        self.assertEqual((self.fake.played(), self.fake.ignored), ([SIT_DOWN], []))
 
     def test_request_that_never_starts_is_noticed(self):
         self.robot.play = lambda path, torque: None
         self.do("sit")
-        self.assertIsNone(self.dog.posture)
         self.said("did not start")
 
-    def test_nothing_moves_after_a_stop_until_reset(self):
-        self.fake.action_seconds = 5
-        self.do("dance", wait=False)
-        time.sleep(0.1)
-        start = time.monotonic()
-        self.assertTrue(self.dog.stop())
-        self.assertLess(time.monotonic() - start, 0.5)
-        count = len(self.fake.played())
-        self.assertFalse(self.do("sit"))
-        self.assertEqual(len(self.fake.played()), count)
-        self.fake.action_seconds = 0.1
-        self.assertTrue(self.dog.reset())
-        self.dog.wait(3)
-        self.assertEqual((self.fake.played()[-1], self.dog.posture), (RESET, STAND))
-
-    def test_unclear_posture_at_start_means_no_movement(self):
-        for height, gravity in ((40, 10), (151, -9), (151, 0)):
-            self.fake.height, self.fake.gravity = height, gravity
-            dog = Controller(self.robot, log=self.log.append, poll=0.01, settle=0.03)
-            dog.prepare()
-            self.assertFalse(dog.submit(parse("sit")[0]))
+    def test_unknown_pose_means_no_movement(self):
+        self.fake.put({k: (v + POSES[LIE][k]) / 2 for k, v in POSES[STAND].items()})
+        self.do("sit")
         self.assertEqual(self.fake.played(), [])
+        self.said("not in a pose I know")
+
+    def test_prepare_sends_nothing_if_not_standing(self):
+        halfway = {k: (v + POSES[LIE][k]) / 2 for k, v in POSES[STAND].items()}
+        for pose, gravity, busy in ((halfway, 10, False), (STAND, -9, False), (STAND, 0, False), (LIE, 10, True)):
+            self.fake.put(pose)
+            self.fake.gravity, self.fake.playing_until = gravity, time.monotonic() + 9 if busy else 0
+            sent = len(self.fake.calls)
+            dog = self.controller()
+            self.assertFalse(dog.prepare())
+            self.assertEqual((len(self.fake.calls), dog.took_over), (sent, False))
 
     def test_does_not_move_when_tipped_over(self):
         self.fake.gravity = 0.5
         self.do("sit")
-        self.dog.reset()
-        self.dog.wait(3)
         self.assertEqual(self.fake.played(), [])
         self.said("not upright")
 
-    def test_stop_cancels_the_rest(self):
+    def test_missing_pose_numbers_are_not_trusted(self):
+        pose = dict(POSES[STAND])
+        del pose["BackLeftLeg x"]
+        self.assertIsNone(identify(pose))
+
+    def test_lost_robot_is_reported(self):
+        self.robot.port = 1  # nothing listens here
+        self.assertFalse(self.dog.stop())
+        self.said("STOP NOT CONFIRMED")
+
+    def test_one_missed_status_check_is_tolerated(self):
+        real, count = self.robot.playing, iter(range(10**6))
+        self.dog._settled = lambda **k: True
+
+        def flaky():
+            if next(count) % 3 == 1:
+                raise RobotError("timed out")
+            return real()
+        self.robot.playing = flaky
+        self.do("sit")
+        self.assertEqual((self.posture(), self.log), (SIT, []))
+
+
+class Stopping(ControllerTest):
+    def test_stop_midway_then_no_more_movement(self):
+        self.fake.action_seconds, self.fake.cancel_seconds = 1, 0.2
+        self.do("lie down then stand", wait=False)
+        time.sleep(0.4)
+        start = time.monotonic()
+        self.assertTrue(self.dog.stop())
+        self.assertLess(time.monotonic() - start, 0.5)
+        self.do("sit")  # waits for the slow stop, then finds an in-between pose
+        self.assertEqual(self.fake.played(), [LIE_DOWN])
+        self.said("not in a pose I know")
+
+    def test_stop_during_a_trick_can_carry_on(self):
         self.fake.action_seconds = 0.5
-        self.do("sit then dance", wait=False)
+        self.do("dance", wait=False)
         time.sleep(0.2)
         self.dog.stop()
-        time.sleep(0.2)
-        self.assertEqual(self.fake.played(), [SIT_DOWN])
+        self.do("sit")
+        self.assertEqual((self.posture(), self.fake.unsafe), (SIT, []))
 
     def test_speech_from_before_a_stop_is_ignored(self):
         epoch = self.dog.epoch
@@ -116,7 +203,6 @@ class ControllerTest(unittest.TestCase):
     def test_stop_racing_a_new_command_always_wins(self):
         self.fake.action_seconds = 5
         for i in range(30):
-            self.dog.posture = STAND
             epoch = self.dog.epoch
             t = threading.Thread(target=self.dog.submit, args=(parse("dance")[0], epoch))
             t.start()
@@ -131,26 +217,3 @@ class ControllerTest(unittest.TestCase):
         self.do("dance")
         self.assertIsNone(self.robot.playing())
         self.said("too long")
-
-    def test_one_missed_status_check_is_tolerated(self):
-        real, count = self.robot.playing, iter(range(10**6))
-        self.dog._settled = lambda **k: True
-
-        def flaky():
-            if next(count) % 3 == 1:
-                raise RobotError("timed out")
-            return real()
-        self.robot.playing = flaky
-        self.do("sit")
-        self.assertEqual(self.dog.posture, SIT)
-
-    def test_lost_robot_is_reported(self):
-        self.robot.port = 1  # nothing listens here
-        self.assertFalse(self.dog.stop())
-        self.said("STOP NOT CONFIRMED")
-
-    def test_never_sends_walking_or_update_commands(self):
-        for text in ("dance", "shake", "sleep", "stand"):
-            self.do(text)
-        allowed = {"action/play", "action/stop", "gait/stop", "behavior/pause", "behavior/random-action", "user/robot-mode"}
-        self.assertEqual({path for path, _ in self.fake.calls} - allowed, set())

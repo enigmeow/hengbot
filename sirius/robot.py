@@ -4,6 +4,8 @@ import json
 import socket
 import sys
 
+from .poses import flatten
+
 DEFAULT_HOST = "192.168.2.152"
 IP_BOUND_IF = 25  # macOS: send through one interface, even if a VPN holds the route
 
@@ -74,15 +76,17 @@ class Robot:
     def playing(self):
         """Name of the action playing now, or None."""
         data = self._call("GET", "action/status")
-        return data["file_path"].rsplit("/", 1)[-1] if data["is_playing"] else None
+        return (data["file_path"].rsplit("/", 1)[-1] or "something unnamed") if data["is_playing"] else None
 
     def upright(self):
         """False if it is on its side or back. Gravity reads about +10 on z when upright."""
         return self._call("GET", "sensor/imu")["linear_acceleration"]["z"] > 4
 
-    def body_height(self):
-        """Commanded, not measured. About 150 to 165 when standing."""
-        return self._call("GET", "transform/status")["body"]["tran_z"]
+    def pose(self):
+        """The pose it is told to hold, not a measurement. See poses.flatten."""
+        data = self._call("GET", "transform/status")
+        feet = {name.title().replace("_", "") + "Leg": point for name, point in data["foot_points"].items()}
+        return flatten(data["body"], feet)
 
     def actions(self):
         """Return (folder, {file name: listed torque or None})."""

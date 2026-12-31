@@ -74,3 +74,7 @@ Avoid by default: `/ota/check` hangs for about 30 s while the update server is d
 ## Contract test
 
 `python3 -I tools/sirius-control-panel/test_api.py 192.168.2.152` only sends GETs. Run it after any firmware change. Result on 2.4.5: see [verification-log.md](verification-log.md).
+
+## Action files
+
+`GET /action-file/download?filename=stand_default_lookLeft_brief.avi` returns the file as base64. The name must not include a path. See [control-program.md](control-program.md#reading-action-files).

@@ -47,6 +47,26 @@ Fixes, tested on the simulated dog only: only stop interrupts; the playing file 
 
 Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, battery 32%. The user checked it afterwards and found no damage.
 
+## 2026-12-31, action files decoded, and a correction about the fall
+
+- `GET /action-file/download?filename=NAME` works on 2.4.5. NAME must be bare; a path is refused. All 21 actions we use were downloaded and decoded. The format matches the explorations360 description.
+- Files use two sets of axes, turned by 90 degrees and marked by a body yaw near -1.57. Some frames are blank.
+- Standing, sitting and lying moves join exactly (within 0.02). **Shake left does not match on paper:** a front foot starts and ends about 133 units from the sitting pose. Its body pitch and foot heights differ too, so it may describe the same pose in another way. Unresolved; treat it as unsafe. Shake right matches. Stand to sleep is off by 10, sleep to stand by 97.
+- The reset file **assumes the dog is already standing**. Its first frame is 121 units above the lying body height, and 86 (a back foot) from sitting.
+- `GET /transform/status` gives commanded body, head and foot positions, so a pose can be compared with a file's first frame before playing it.
+
+**Correction to the fall entry above.** It says moves were "cut off after 0.2 s". That was when the stop was *requested*. The player's log shows the cancels finished 2.3 s and 3.3 s later, so "lie down" (0.91 s) probably played in full. "Stand up" may not have: afterwards the commanded body height was 40.6, which is that move's lying first frame. The behaviour log also reports lie down as completed at 01:31:21.934.
+
+- The player has a "transition phase" (转换阶段) before some moves, and resets take 1.6 s from standing but 2.5 to 3.6 s after other moves. It probably blends into the first pose. Not confirmed.
+- "Stand up" from the lying pose was sent to a dog that had just finished a reset to standing, so it was told to drop 121 units, and it may never have been told to rise again. The IMU reported a shake 0.15 s after that move started, and again at 01:31:34.4.
+- Best current explanation: wrong posture tracking caused the violent drop; the repeated stops and resets added to it.
+
+## 2026-12-31, pose check added (simulated dog only)
+
+- Every move is now refused unless the dog's commanded pose matches the move's first frame, and the end pose is checked too. A replay of the fall plays only lie down and stand up, once each, from the right poses.
+- Removed our own use of the reset action. Switched off shake left and sleep.
+- **Not yet known:** whether `/transform/status` keeps showing a move's last frame once it ends on the real dog. If not, moves will be refused, not played wrongly.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

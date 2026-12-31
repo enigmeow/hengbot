@@ -2,7 +2,7 @@
 
 `sirius/` controls the dog by voice or typed words. It uses only Python's standard library, plus `ffmpeg` for the microphone and `whisper-server` for speech. Speech is processed on this Mac.
 
-**Status: caused a fall on 2026-12-31. The fixes are tested only on the simulated dog.** Before that, typed commands worked on the real dog (look left, look right). The user also reports voice working, using the webcam microphone. See [verification-log.md](verification-log.md).
+**Status: caused a fall on 2026-12-31. The fixes, including the pose check, are tested only on the simulated dog.** Before that, typed commands worked on the real dog (look left, look right). The user also reports voice working, using the webcam microphone. See [verification-log.md](verification-log.md).
 
 ## Use
 
@@ -17,7 +17,7 @@ python3 -m sirius mics                            # list microphones and sound l
 python3 -m sirius hear recording.wav              # show what a recording would do
 ```
 
-In `talk`: hold **space** and speak, then let go. **s** or Esc stops, **r** resets to standing, **q** quits. If macOS cannot see the key being held, press space once to start and again to finish.
+In `talk`: hold **space** and speak, then let go. **s** or Esc stops, **q** quits. If macOS cannot see the key being held, press space once to start and again to finish.
 
 Options: `--model base|small|large-v3-turbo` (default `small`), `--mic NAME` (part of a name, or `default` for the macOS input; the webcam C920 unless `SIRIUS_MIC` is set), `--tail 0.4` if last words get cut off, `--interface en0` if a VPN hides the dog, `--host`, `--resume-autonomy`.
 
@@ -37,21 +37,37 @@ macOS asks for microphone access for the terminal app the first time. The microp
 
 | File | Role |
 |---|---|
+| `poses.py` | The four resting poses, and which one the dog is in |
 | `commands.py` | Commands, phrases, postures and transitions. No I/O |
 | `controller.py` | Runs steps in the background; stop and posture logic |
 | `robot.py` | REST client |
 | `speech.py` | Microphone and Whisper |
 | `keys.py` | Hold-to-talk key |
 | `fake.py` | Simulated dog |
+| `actionfile.py` | Downloads and decodes the dog's action files. Read-only |
 | `__main__.py` | Command line |
 
-Postures matter: playing an action from the wrong posture can flip the dog. The controller tracks posture and plays the dog's own transitions between them. At the start it checks that the dog is upright and standing. After a stop or a failure the posture is unknown and nothing moves until you set the dog upright and ask for a reset (**r** in `talk`, `--reset` with `do`).
+Postures matter: playing an action from the wrong posture can flip the dog. The controller never assumes the posture. Before every move it reads the pose the dog is told to hold (`/transform/status`), compares it with the pose that move starts from, and refuses if they differ. It checks again at the end. This is the commanded pose, not a measurement, so it also checks with the IMU that the dog is upright.
+
+If the pose is not one of the four in `poses.py`, for example after a stop midway, nothing moves. Switch the dog off and on: it stands up by itself when it starts. We never play the reset action, which assumes the dog is already standing.
+
+Switched off until their poses are understood: shake left and sleep. A stop can take 2 to 3 seconds to take effect.
+
+## Reading action files
+
+```bash
+python3 -m sirius.actionfile fetch       # download the actions we use; moves nothing
+python3 -m sirius.actionfile show FILE   # tracks, and the range of every motion value
+python3 -m sirius.actionfile check       # do poses match where one move follows another?
+```
+
+Files go in `action_files/`, which is not in git because they are Hengbot's. The format was decoded by [explorations360](https://github.com/PHCsubOceana/sirius-dev-kit/blob/main/docs/PUBLICATION_ACTION_FORMAT_EN.md) on firmware 2.5.5. It works on the 21 files downloaded from this dog on 2.4.5.
 
 ## Adding a command
 
 1. Pick an action from [actions.md](actions.md) whose name starts with a posture we support: `stand_`, `sit_happy_`, `sit_` or `lie_`.
 2. Add a `Command` to `COMMANDS` in `sirius/commands.py`.
-3. Run `python3 -m unittest`. It checks that the action exists and matches the posture.
+3. Run `python3 -m sirius.actionfile fetch`, then `python3 -m tests`. They check that the action exists and that its first and last frames match the posture.
 4. Try it with `do --simulate`, then on the dog.
 
 Later ideas: short self-ending walks, a wake word, and a language model for free-form requests.

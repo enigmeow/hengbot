@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from sirius.commands import COMMANDS, LIE, RESET, SIT, SLEEP, STAND, STOP, TRANSITIONS, parse, plan, route
+from sirius.commands import COMMANDS, LIE, SIT, STAND, STOP, TRANSITIONS, parse, plan, route
 from sirius.fake import ACTIONS
 
 ON_ROBOT = {a["file"] for a in json.loads(ACTIONS.read_text())["data"]["actions"]}
@@ -14,7 +14,7 @@ def names(text):
 
 class Actions(unittest.TestCase):
     def test_every_file_exists_on_the_robot(self):
-        files = {RESET, *TRANSITIONS.values(), *(c.action for c in COMMANDS if c.action)}
+        files = {*TRANSITIONS.values(), *(c.action for c in COMMANDS if c.action)}
         self.assertEqual(files - ON_ROBOT, set())
 
     def test_actions_start_from_their_posture(self):
@@ -35,7 +35,6 @@ class Parsing(unittest.TestCase):
         self.assertEqual(names("Look to the left!"), ["look left"])
         self.assertEqual(names("Shake."), ["shake right"])
         self.assertEqual(names("Wave hello"), ["wave"])
-        self.assertEqual(names("Shake your left paw"), ["shake left"])
 
     def test_every_phrase_means_its_command(self):
         for c in COMMANDS:
@@ -51,21 +50,17 @@ class Parsing(unittest.TestCase):
 
     def test_not_commands(self):
         for text in ("", "Thank you.", "situation", "Don't sit", "Don’t dance", "[BLANK_AUDIO]", "(dance music)", "sit " * 5, "word " * 30,
-                     "Walk forward", "turn left"):
+                     "Walk forward", "turn left", "Shake your left paw", "sit then shake left", "Go to sleep"):
             self.assertEqual(names(text), [], text)
 
 
 class Planning(unittest.TestCase):
     def files(self, text, posture):
-        return [f for f, _ in plan(parse(text)[0], posture)]
-
-    def test_unknown_posture_is_refused(self):
-        with self.assertRaises(ValueError):
-            self.files("sit", None)
+        return [f for f, *_ in plan(parse(text)[0], posture)]
 
     def test_already_there(self):
         self.assertEqual(self.files("sit", SIT), [])
 
     def test_goes_through_standing(self):
-        self.assertEqual(self.files("dance", SLEEP)[0], TRANSITIONS[SLEEP, STAND])
-        self.assertEqual(plan(parse("sit then lie down")[0], STAND)[-1][1], LIE)
+        self.assertEqual(self.files("dance", LIE)[0], TRANSITIONS[LIE, STAND])
+        self.assertEqual(plan(parse("sit then lie down")[0], STAND)[-1][2], LIE)

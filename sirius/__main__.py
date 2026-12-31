@@ -14,6 +14,7 @@ from .keys import Keys, wait_for_end
 from .robot import DEFAULT_HOST, Robot, RobotError, Unreachable
 
 LOW_BATTERY = 0.3
+STOPPING = "  Stop accepted. It can keep moving for 2 to 3 seconds."
 DEFAULT_MIC = "C920"  # the webcam on this desk; override with --mic or SIRIUS_MIC
 
 
@@ -44,7 +45,7 @@ def handle(controller, text, epoch=None):
     """Act on some words. Returns True if something was started."""
     commands, note = parse(text)
     if commands == STOP:
-        print("  Stopped." if controller.stop() else "  Stop failed!")
+        print(STOPPING if controller.stop() else "  Stop failed!")
     elif not commands:
         print(f"  ({note})")
     else:
@@ -54,7 +55,10 @@ def handle(controller, text, epoch=None):
 
 
 def finish(controller, args):
-    controller.stop()
+    if controller.busy:
+        controller.stop()
+    if not controller.took_over:
+        return
     if args.resume_autonomy:
         controller.robot.set_autonomy(True)
         print("Autonomous behaviour is back on.")
@@ -72,7 +76,7 @@ def cmd_do(robot, args):
     controller = Controller(robot)
     if commands == STOP:  # no questions, no preparation
         stopped = controller.stop()
-        print("Stopped." if stopped else "Stop failed!")
+        print(STOPPING if stopped else "Stop failed!")
         return 0 if stopped else 1
     if not commands:
         print(f"({note})")
@@ -80,9 +84,8 @@ def cmd_do(robot, args):
     show_status(robot)
     confirm(args)
     try:
-        controller.prepare()
-        if args.reset and controller.posture is None and controller.reset():
-            controller.wait()
+        if not controller.prepare():
+            return 1
         if handle(controller, text):
             controller.wait()
     finally:
@@ -144,7 +147,8 @@ def cmd_talk(robot, args):
         confirm(args)
         controller = Controller(robot)
         try:
-            controller.prepare()
+            if not controller.prepare():
+                return 1
             talk_loop(controller, whisper, mic, args.tail)
         finally:
             finish(controller, args)
@@ -157,9 +161,7 @@ def cmd_talk(robot, args):
 
 def talk_loop(controller, whisper, mic, tail):
     print("Say: " + ", ".join(c.name for c in COMMANDS))
-    print("Hold SPACE and speak, then let go.  s = STOP  r = reset to standing  q = quit")
-    if controller.posture is None:
-        print("The dog is not clearly standing. Set it upright on the floor, then press r.")
+    print("Hold SPACE and speak, then let go.  s = STOP  q = quit")
 
     def understand(pcm, epoch, released):
         try:
@@ -190,10 +192,7 @@ def talk_loop(controller, whisper, mic, tail):
                         print(f"  (too quiet or too short: {len(pcm) / 2 / speech.RATE:.1f}s, level {speech.level(pcm):.0f}, "
                               f"needs {speech.MIN_LEVEL}. See: python3 -m sirius mics)")
             if key in ("s", "S", "\x1b"):
-                print("  Stopped." if controller.stop() else "  Stop failed!")
-            elif key in ("r", "R"):
-                print("  Resetting to standing. Keep clear.")
-                controller.reset()
+                print(STOPPING if controller.stop() else "  Stop failed!")
             elif key in ("q", "Q", "\x04"):
                 return
 
@@ -211,7 +210,6 @@ def main(argv=None):
     sub.add_parser("status", parents=[options], help="battery, mode, temperature").set_defaults(run=cmd_status)
     p = sub.add_parser("do", parents=[options], help='run typed words, such as: do "sit then shake"')
     p.add_argument("words", nargs="+")
-    p.add_argument("--reset", action="store_true", help="stand the dog up first if its position is unknown")
     p.set_defaults(run=cmd_do)
     p = sub.add_parser("hear", parents=[options], help="show what recordings would do, without moving")
     p.add_argument("files", nargs="+")

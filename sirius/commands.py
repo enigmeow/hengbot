@@ -7,11 +7,7 @@ import re
 from collections import deque
 from dataclasses import dataclass
 
-STAND, SIT, SIT_HAPPY, LIE, SLEEP = "stand", "sit", "sit_happy", "lie", "sleep"
-
-# The robot's own "return to standard stance" action, at full power. Only for a settled,
-# upright robot, and only when the user asks: after an interruption it made the robot jump.
-RESET = "stand_default_returnPosition_brief.avi"
+from .poses import LIE, SIT, SIT_HAPPY, STAND
 
 # Playing an action from the wrong posture can flip the robot, so changes go through these.
 TRANSITIONS = {
@@ -23,8 +19,6 @@ TRANSITIONS = {
     (LIE, STAND): "lie_default_stand_default_default_trans.avi",
     (SIT, LIE): "sit_default_lie_default_default_trans.avi",
     (LIE, SIT): "lie_default_sit_default_default_trans.avi",
-    (STAND, SLEEP): "stand_default_lie_sleep_soft_off_001_trans.avi",
-    (SLEEP, STAND): "lie_sleep_stand_default_stretch_trans.avi",
 }
 
 
@@ -40,7 +34,6 @@ COMMANDS = (
     Command("stand", STAND, ("stand up", "stand", "get up", "wake up")),
     Command("sit", SIT, ("sit down", "sit")),
     Command("lie down", LIE, ("lie down", "lay down", "lie", "lay")),
-    Command("sleep", SLEEP, ("go to sleep", "sleep", "nap", "bedtime")),
     Command("look left", STAND, ("look left", "look to the left", "look to your left"),
             "stand_default_lookLeft_brief.avi"),
     Command("look right", STAND, ("look right", "look to the right", "look to your right"),
@@ -52,8 +45,6 @@ COMMANDS = (
     Command("bark", STAND, ("bark", "speak"), "stand_default_shortBark_brief.avi"),
     Command("good dog", STAND, ("good boy", "good girl", "good dog"),
             "stand_default_lookPleasedWithOneself_brief.avi"),
-    Command("shake left", SIT_HAPPY, ("shake your left paw", "shake left paw", "shake your left", "shake left", "left paw"),
-            "sit_happy_shakeLeftHand_brief.avi"),
     Command("shake right", SIT_HAPPY, ("shake your right paw", "shake right paw", "shake your right", "shake right", "right paw",
                                        "shake your paw", "shake", "paw"),
             "sit_happy_shakeRightHand_brief.avi"),
@@ -62,6 +53,8 @@ COMMANDS = (
 STOP = "stop"
 STOP_WORDS = ("stop", "freeze", "halt")
 WALK_WORDS = ("walk", "forward", "backward", "turn left", "turn right", "come here", "run", "follow")
+# Switched off: their files do not start and end in the poses we know (docs/verification-log.md).
+DISABLED = ("sleep", "nap", "bedtime", "shake your left", "shake left", "shake my left", "left paw", "left hand")
 NEGATIONS = ("don't", "do not", "never")
 MAX_WORDS = 25
 MAX_COMMANDS = 3
@@ -91,6 +84,8 @@ def parse(text):
         return [], "ignored, because it says not to"
     if _has(WALK_WORDS, text):
         return [], "walking is not enabled yet"
+    if _has(DISABLED, text):
+        return [], "that move is switched off, because its poses are not understood yet"
     found, taken = [], set()
     for phrase, command in _PHRASES:  # longest first, so "sit down" beats "sit"
         for match in _find(phrase, text):
@@ -121,14 +116,12 @@ def route(start, goal):
 
 
 def plan(commands, posture):
-    """Turn commands into [(action file, posture afterwards)]."""
+    """Turn commands into [(action file, posture before, posture after)]."""
     steps = []
-    if posture is None:
-        raise ValueError("posture is unknown")
-    after = {name: b for (_, b), name in TRANSITIONS.items()}
+    ends = {name: pair for pair, name in TRANSITIONS.items()}
     for command in commands:
-        steps += [(name, after[name]) for name in route(posture, command.posture)]
+        steps += [(name, *ends[name]) for name in route(posture, command.posture)]
         posture = command.posture
         if command.action:
-            steps.append((command.action, posture))
+            steps.append((command.action, posture, posture))
     return steps
