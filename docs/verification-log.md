@@ -125,6 +125,14 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - That is one run. The fall check has not been tried on a real fall.
 - Twice in this session the dog took more than 4 s to answer a request. Not explained. A stop could be late in the same way.
 
+## 2026-12-31, camera check, lying down, and a helper on the dog
+
+- `watch` ran live for 30 s with the dog standing still: standing in 891 of 901 pictures, unsure in the first 10.
+- "Lie down" worked on the real dog and matched the stored lying pose. The camera program said "unsure", so the session stopped there as designed and "stand" was not tried. Pose naming needs work for this lying pose.
+- The dog went quiet for about 4 s once more, at 15:05. In 4 minutes of logging on both sides afterwards there was no such pause: 1126 answers, slowest 0.36 s. Cause still unknown.
+- Its own `network_config_` program asks for the Wi-Fi list about twice a second, and the chip scans in pairs roughly every 30 s. Answers during scans were no slower than at other times, so this is not shown to be the cause. Wi-Fi power saving is on.
+- Installed `sirius-helper` as a boot service (docs/onboard.md). Git was already on the dog. After `kill -9` systemd started it again. A beat and its answer took 0.15 s (median), 0.25 s at most, over 37. No move has been made through it, and a reboot has not been tried.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

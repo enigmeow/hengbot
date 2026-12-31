@@ -1,0 +1,57 @@
+"""Runs on the Mac: opens an SSH login to the dog and connects a Client to the helper there.
+
+Needs paramiko, and SIRIUS_ROBOT_IP, SIRIUS_SSH_USER, SIRIUS_SSH_PORT and SIRIUS_SSH_PASS in .env.
+
+    .venv/bin/python -m onboard.link      print the dog's state for a few seconds; moves nothing
+"""
+import time
+from pathlib import Path
+
+import paramiko
+
+from .client import Client
+
+ROOT = Path(__file__).resolve().parent.parent
+KNOWN = ROOT / "private/known_hosts"  # the dog's key, saved at first contact
+
+
+def settings():
+    lines = (line.strip() for line in (ROOT / ".env").read_text().splitlines())
+    return {k: v.strip("'\"") for k, v in (line.split("=", 1) for line in lines if "=" in line and line[0] != "#")}
+
+
+def connect(log=print):
+    env, ssh = settings(), paramiko.SSHClient()
+    ssh.load_host_keys(str(KNOWN))
+    ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
+    ssh.connect(env["SIRIUS_ROBOT_IP"], int(env["SIRIUS_SSH_PORT"] or 22), env["SIRIUS_SSH_USER"], env["SIRIUS_SSH_PASS"],
+                timeout=15, allow_agent=False, look_for_keys=False)
+    ssh.get_transport().set_keepalive(3)
+    to_dog, from_dog, _ = ssh.exec_command("cd /opt/hengbot && exec python3 -B -m onboard.bridge")
+    client = Client(from_dog, to_dog, log)
+    end = time.monotonic() + 10
+    while client.alive and not client.trips and time.monotonic() < end:
+        time.sleep(0.05)
+    close = client.close
+
+    def close_both():
+        close()
+        ssh.close()
+    client.close = close_both
+    if not client.trips:
+        close_both()
+        raise ConnectionError("the helper on the dog did not answer")
+    return client
+
+
+def main():
+    client = connect()
+    time.sleep(8)
+    state, trips = client.state(), sorted(client.trips)
+    print({k: v for k, v in state.items() if k != "pose"})
+    print(f"beat and back: median {trips[len(trips) // 2]:.2f} s, slowest {trips[-1]:.2f} s, of {len(trips)}")
+    client.close()
+
+
+if __name__ == "__main__":
+    main()

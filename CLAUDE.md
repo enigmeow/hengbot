@@ -10,6 +10,7 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 - Tests: `.venv/bin/python -m tests` (parallel). With plain `python3` the camera tests are skipped. They use the pretend dog and never contact the real one.
 - Claude agent, simulated dog only: `python3 -m agent`, see [agent/README.md](agent/README.md). Do not connect it to the real dog.
 - Camera (`vision/`, only watches): `.venv/bin/python -m vision background` with the mat empty, then `watch`. One live test done, dog switched off.
+- Helper on the dog: a boot service at `/opt/hengbot`, see [docs/onboard.md](docs/onboard.md). Check it with `.venv/bin/python -m onboard.link` (moves nothing).
 - Panel: `python3 -I tools/sirius-control-panel/sirius-panel.py 192.168.2.152`, then http://localhost:8777
 - If it is unreachable, check for a VPN first: `route -n get 192.168.2.152` should say `en0`.
 
@@ -38,6 +39,7 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 | [docs/websocket-udp-ros.md](docs/websocket-udp-ros.md) | Other interfaces, untested here |
 | [docs/control-program.md](docs/control-program.md) | Our own program in `sirius/`: use, design, adding commands |
 | [docs/vision-plan.md](docs/vision-plan.md) | Watching the dog with a camera: plan, setup, stages (`vision/`) |
+| [docs/onboard.md](docs/onboard.md) | Our helper on the dog: design, install, update, remove (`onboard/`) |
 | [docs/control-panel.md](docs/control-panel.md) | Running the panel; what its buttons really do |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Symptoms and fixes |
 | [docs/ecosystem.md](docs/ecosystem.md) | SDKs, projects, community, vendor docs |

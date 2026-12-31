@@ -1,0 +1,34 @@
+# The helper on the dog
+
+A small program of ours that runs on the dog, so moves and safety checks do not depend on Wi-Fi. Code: `onboard/`.
+
+## How it works
+
+- The boot service `sirius-helper` runs `onboard/helper.py` from a git checkout in `/opt/hengbot`. It uses the dog's own REST API at 127.0.0.1.
+- It waits at a private socket, `/run/sirius-helper/helper.sock`, and opens no network port. The Mac logs in with SSH, and `onboard/bridge.py` joins that login to the socket.
+- With nobody connected it asks the robot nothing and moves nothing. Each connection has to take over the dog again.
+- The Mac sends a beat five times a second. After 1 s without a fresh one, no new move starts. A move already playing is left to finish, because stopping halfway may be worse.
+- A command that arrives more than 1 s late is refused. A stop is always obeyed, but it still has to cross the Wi-Fi: this is not an emergency stop.
+- It runs as a restricted user, not root, and can only reach the dog itself.
+
+## Use, from the Mac
+
+| Do | Command |
+|---|---|
+| Show the dog's state, moves nothing | `.venv/bin/python -m onboard.link` |
+| Moves with the camera check. **Moves the dog** | `.venv/bin/python tools/watched_session.py --onboard stand` |
+
+Needs `onboard/requirements.txt` in `.venv`, and the login in `.env`.
+
+## On the dog, as root
+
+| Do | Command |
+|---|---|
+| Status | `systemctl status sirius-helper` |
+| Log | `journalctl -u sirius-helper` |
+| Update after a push to GitHub | `cd /opt/hengbot && git pull --ff-only && systemctl restart sirius-helper` |
+| Turn off | `systemctl disable --now sirius-helper` |
+| Install | clone the repo to `/opt/hengbot`, copy `onboard/sirius-helper.service` to `/etc/systemd/system/`, `systemctl daemon-reload`, `systemctl enable --now sirius-helper` |
+| Remove | turn off, then delete the service file and `/opt/hengbot` |
+
+A firmware update may remove it. That has not been tried.

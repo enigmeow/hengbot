@@ -10,6 +10,8 @@ WorkingDirectory=/opt/hengbot
 ExecStart=/usr/bin/python3 -B -m onboard.helper --serve /run/sirius-helper/helper.sock
 Restart=always
 RestartSec=3
+# The dog's journal keeps only warnings and worse, so ours are marked as warnings.
+SyslogLevel=warning
 DynamicUser=yes
 RuntimeDirectory=sirius-helper
 NoNewPrivileges=yes

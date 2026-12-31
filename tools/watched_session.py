@@ -1,6 +1,7 @@
 """Run commands on the real dog, one at a time, while the camera has to agree with it.
 
     .venv/bin/python tools/watched_session.py "lie down" stand
+    .venv/bin/python tools/watched_session.py --onboard stand     through the helper on the dog
 
 The dog must be on the floor, standing, unplugged, and with a person within reach. MOVES THE DOG.
 """
@@ -23,8 +24,8 @@ from vision.eyes import Eyes
 
 
 def main():
-    wanted = []
-    for words in sys.argv[1:]:
+    onboard, wanted = "--onboard" in sys.argv, []
+    for words in (a for a in sys.argv[1:] if a != "--onboard"):
         commands, note = parse(words)
         if commands == STOP or len(commands) != 1:
             sys.exit(f"one command each: {words!r} {note or ''}")
@@ -49,13 +50,19 @@ def main():
                 except (RobotError, KeyError, TypeError) as exc:
                     log.write(json.dumps({"wall": round(time.time(), 3), "error": str(exc)}) + "\n")
 
-    eyes, dog = Eyes(cv2.imread(str(EMPTY)), stem), Controller(robot, log=say)
+    if onboard:
+        from onboard.link import connect
+        dog = connect(say)
+    else:
+        dog = Controller(robot, log=say)
+    eyes = Eyes(cv2.imread(str(EMPTY)), stem)
     reader, status = threading.Thread(target=readings), 1
     reader.start()
     try:
         charge, _ = robot.battery()
         say(f"battery {charge:.0%}, hottest leg {max(robot.temperatures().values())} °C")
-        if dog.prepare():
+        ready = dog.prepare()
+        if ready.status == DONE if onboard else ready:
             session = Watched(dog, eyes.look, say)
             results = [session.run(command) for command in wanted]
             status = any(r.status != DONE for r in results)
@@ -63,13 +70,15 @@ def main():
         say(f"end: the dog says {identify(robot.pose())}, the camera says {eyes.look()[0]}")
     except BaseException as exc:
         say(f"{type(exc).__name__}: {exc}")
-        if dog.took_over:
+        if onboard or dog.took_over:
             dog.stop()
         raise
     finally:
         done.set()
         reader.join()
         eyes.close()
+        if onboard:
+            dog.close()
         events.close()
         print(f"{stem}.*")
     return status
