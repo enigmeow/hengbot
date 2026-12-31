@@ -5,7 +5,7 @@ import unittest
 
 from sirius.commands import parse
 from sirius.controller import DONE, FAILED, MAX_LEG_TEMP, MIN_CHARGE, REFUSED, STOPPED
-from sirius.poses import LIE, POSES, STAND
+from sirius.poses import LIE, POSES, SIT, STAND
 
 from .test_controller import GET_UP, LIE_DOWN, SIT_DOWN, ControllerTest
 
@@ -80,6 +80,13 @@ class Unfit(FaultTest):
     def test_low_battery(self):
         self.fake.charge = MIN_CHARGE - 0.01
         self.refuses("Battery")
+
+    def test_says_what_to_do_when_it_becomes_unfit(self):
+        # Its own behaviour is paused, so it won't lie down by itself.
+        for break_it in (lambda: setattr(self.fake, "charge", 0.2), lambda: self.fake.legs.update(back_left=MAX_LEG_TEMP)):
+            self.fake.charge = 0.9
+            break_it()
+            self.refuses("Support the dog and switch it off")
 
     def test_enough_battery(self):
         self.fake.charge = MIN_CHARGE
@@ -157,7 +164,44 @@ class Unfit(FaultTest):
         self.assertEqual(self.fake.played(), [])
 
 
+class TakingOver(FaultTest):
+    def test_leaves_an_unfit_dog_alone(self):
+        # Pausing it would also pause the lie-down it does by itself when its battery is low.
+        faults = (("Battery", lambda: setattr(self.fake, "charge", 0.2)),
+                  ("charging", lambda: setattr(self.fake, "current", 1.2)),
+                  ("back_left", lambda: self.fake.legs.update(back_left=MAX_LEG_TEMP)),
+                  ("battery", lambda: setattr(self.fake, "fault", lambda path: "error" if path == "battery/status" else None)),
+                  ("temperature", lambda: setattr(self.fake, "fault", lambda path: "drop" if path == "motor/temperature" else None)))
+        fit = {"charge": self.fake.charge, "current": self.fake.current, "legs": dict(self.fake.legs), "fault": self.fake.fault}
+        for posture in (STAND, SIT):
+            for reason, break_it in faults:
+                self.fake.put(posture)
+                for name, value in fit.items():
+                    setattr(self.fake, name, dict(value) if name == "legs" else value)
+                break_it()
+                self.log.clear()
+                sent, dog = len(self.fake.calls), self.controller()
+                self.assertFalse(dog.prepare(), reason)
+                self.assertEqual((len(self.fake.calls), dog.took_over), (sent, False), reason)
+                self.said(reason)
+                self.assertNotIn("Support the dog", " ".join(self.log))  # it still looks after itself
+
+
 class Unreliable(FaultTest):
+    def test_a_bug_during_a_move_stops_the_dog(self):
+        self.fake.action_seconds, real = 5, self.robot.playing
+
+        def broken():
+            if self.fake.played():
+                raise KeyError("is_playing")
+            return real()
+        self.robot.playing = broken
+        self.addCleanup(setattr, threading, "excepthook", threading.excepthook)
+        threading.excepthook = lambda args: None
+        self.check(self.run_words("sit"), FAILED, "is_playing")
+        self.assertEqual(self.fake.calls[-1][0], "action/stop")
+        self.assertIsNone(real())
+
     def test_idle_sway(self):
         # The real dog's body height went from 138 to 161.6 by itself, with autonomy on.
         self.fake.idle_pose = lambda pose: pose | {"body tran_z": 138}

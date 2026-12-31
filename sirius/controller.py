@@ -60,6 +60,12 @@ class Controller:
     def prepare(self):
         """Take over from the robot's own behaviour. Returns False, having sent nothing, if it can't."""
         self.base, self.torques = self.robot.actions()
+        try:  # before sending anything: pausing it would also pause the lie-down it does itself on low battery
+            self._check_battery()
+            self._check_legs()
+        except Refused as exc:
+            self.log(f"{exc}. I left the dog alone.")
+            return False
         if not self.robot.upright():
             self.log("The dog is not upright. " + HELP)
             return False
@@ -165,6 +171,7 @@ class Controller:
             self._send_stop()
         except Exception as exc:
             job.finish(FAILED, f"Unexpected error: {exc!r}")
+            self._send_stop()
             raise
 
     def _steps(self, commands, job):
@@ -194,6 +201,7 @@ class Controller:
 
     # Anything unreadable, missing or not a number refuses the move.
     def _check_battery(self):
+        """Not a substitute for unplugging it: at full charge the current can be near 0, which looks unplugged."""
         try:
             charge, charging = self.robot.battery()
             enough = charge >= MIN_CHARGE
@@ -202,7 +210,7 @@ class Controller:
         if charging:
             raise Refused("The dog is charging. Unplug it before it moves")
         if not enough:
-            raise Refused(f"Battery is at {charge:.0%} and needs {MIN_CHARGE:.0%} to move")
+            raise Refused(f"Battery is at {charge:.0%} and needs {MIN_CHARGE:.0%} to move" + self._rest())
 
     def _check_legs(self):
         try:
@@ -211,7 +219,11 @@ class Controller:
         except (RobotError, KeyError, TypeError) as exc:
             raise Refused(f"Could not read every leg temperature, so I won't move it ({exc})") from exc
         if hot:
-            raise Refused(f"Too hot to move, the limit is {MAX_LEG_TEMP} °C: {', '.join(hot)}")
+            raise Refused(f"Too hot to move, the limit is {MAX_LEG_TEMP} °C: {', '.join(hot)}" + self._rest())
+
+    def _rest(self):
+        """What to do about a tired dog. Once we have taken over, it won't lie down by itself."""
+        return ". Support the dog and switch it off, because its own behaviour is paused" if self.took_over else ""
 
     def _step(self, name, before, after, cancel):
         """Play one move. True if it finished, False if stopped."""
