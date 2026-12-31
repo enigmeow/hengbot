@@ -6,6 +6,8 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 
 - Robot: `hengbot`, 192.168.2.152 (DHCP, may change). REST base: `http://192.168.2.152:8088/api/v1`, no authentication.
 - Alive check: `curl --max-time 5 http://192.168.2.152:8088/api/v1/system/ping`
+- Our program: `python3 -m sirius talk` (voice), `do "sit then shake"` (typed), `status`. Add `--simulate` for a pretend dog.
+- Tests: `python3 -m unittest`. They use the pretend dog and never contact the real one.
 - Panel: `python3 -I tools/sirius-control-panel/sirius-panel.py 192.168.2.152`, then http://localhost:8777
 - If it is unreachable, check for a VPN first: `route -n get 192.168.2.152` should say `en0`.
 
@@ -17,6 +19,7 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 - Read [docs/safety.md](docs/safety.md) before using motor, network, factory-test or delete endpoints.
 - Do not use the PyPI package `hengbot-api`; it is for a retired generation.
 - Never write passwords into this repo.
+- Never interrupt a move with another move, and never play an action from an unknown posture. Doing both made the dog jump and fall on 2026-12-31. REST answers success even when it ignores a play request.
 - Prefer programs that work standing in place; the user's floor is slippery.
 
 ## Documentation
@@ -30,6 +33,7 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 | [docs/rest-routes.md](docs/rest-routes.md) | All 110 routes (generated) |
 | [docs/actions.md](docs/actions.md) | All 224 built-in actions (generated) |
 | [docs/websocket-udp-ros.md](docs/websocket-udp-ros.md) | Other interfaces, untested here |
+| [docs/control-program.md](docs/control-program.md) | Our own program in `sirius/`: use, design, adding commands |
 | [docs/control-panel.md](docs/control-panel.md) | Running the panel; what its buttons really do |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Symptoms and fixes |
 | [docs/ecosystem.md](docs/ecosystem.md) | SDKs, projects, community, vendor docs |

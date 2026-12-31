@@ -1,0 +1,113 @@
+"""REST client for the robot (firmware 2.4.5, port 8088). Payloads: docs/rest-api.md."""
+import http.client
+import json
+import socket
+import sys
+
+DEFAULT_HOST = "192.168.2.152"
+IP_BOUND_IF = 25  # macOS: send through one interface, even if a VPN holds the route
+
+
+class RobotError(Exception):
+    pass
+
+
+class Unreachable(RobotError):
+    """No usable answer, as opposed to the robot answering with an error."""
+
+
+class Robot:
+    def __init__(self, host=DEFAULT_HOST, port=8088, interface=None, timeout=4):
+        self.host, self.port, self.interface, self.timeout = host, port, interface, timeout
+
+    def _connect(self):
+        if self.interface and sys.platform != "darwin":
+            raise RobotError("--interface is only supported on macOS")
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sock.settimeout(self.timeout)
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            if self.interface:
+                sock.setsockopt(socket.IPPROTO_IP, IP_BOUND_IF, socket.if_nametoindex(self.interface))
+            sock.connect((self.host, self.port))
+        except OSError:
+            sock.close()
+            raise
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
+        conn.sock = sock
+        return conn
+
+    def _call(self, method, path, body=None):
+        # One connection per call, so a stop never queues behind another request.
+        conn = None
+        try:
+            conn = self._connect()
+            data = None if body is None else json.dumps(body)
+            conn.request(method, "/api/v1/" + path, data, {"Content-Type": "application/json"} if data else {})
+            reply = json.loads(conn.getresponse().read())
+        except (OSError, http.client.HTTPException, ValueError) as exc:
+            raise Unreachable(f"{method} {path}: {exc or type(exc).__name__}") from exc
+        finally:
+            if conn:
+                conn.close()
+        if not isinstance(reply, dict) or not reply.get("success"):
+            message = reply.get("message") if isinstance(reply, dict) else reply
+            raise RobotError(f"{method} {path}: robot said {message!r}")
+        return reply.get("data") or {}
+
+    # Reading
+    def ping(self):
+        self._call("GET", "system/ping")
+
+    def battery(self):
+        """(fraction 0-1, charging). The robot's own charging flag is wrong, so use the current."""
+        data = self._call("GET", "battery/status")
+        return data["percentage"], data["current"] > 0.05
+
+    def mode(self):
+        return self._call("GET", "user/robot-mode")["robot_mode"]
+
+    def temperatures(self):
+        data = self._call("GET", "motor/temperature")
+        return {k: v for k, v in data.items() if k.startswith(("front", "back"))}
+
+    def playing(self):
+        """Name of the action playing now, or None."""
+        data = self._call("GET", "action/status")
+        return data["file_path"].rsplit("/", 1)[-1] if data["is_playing"] else None
+
+    def upright(self):
+        """False if it is on its side or back. Gravity reads about +10 on z when upright."""
+        return self._call("GET", "sensor/imu")["linear_acceleration"]["z"] > 4
+
+    def body_height(self):
+        """Commanded, not measured. About 150 to 165 when standing."""
+        return self._call("GET", "transform/status")["body"]["tran_z"]
+
+    def actions(self):
+        """Return (folder, {file name: listed torque or None})."""
+        data = self._call("GET", "action/list?limit=1000")
+        return data["action_base_path"], {a["file"]: a.get("torque") for a in data["actions"]}
+
+    # Commanding
+    def set_autonomy(self, enabled):
+        self._call("POST", "behavior/pause", {"paused": not enabled})
+        self._call("POST", "behavior/random-action", {"enabled": enabled})
+
+    def set_mode(self, mode):
+        self._call("POST", "user/robot-mode", {"robot_mode": mode})
+
+    def play(self, path, torque):
+        """Success only means the request arrived. Check playing() to see if it was accepted."""
+        self._call("POST", "action/play", {"file_path": path, "torque": torque})
+
+    def stop(self):
+        """Stop actions and walking. Tries both even if one fails."""
+        errors = []
+        for path in ("gait/stop", "action/stop"):
+            try:
+                self._call("POST", path, {})
+            except RobotError as exc:
+                errors.append(str(exc))
+        if errors:
+            raise RobotError("; ".join(errors))
