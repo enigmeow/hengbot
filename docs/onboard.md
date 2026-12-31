@@ -22,7 +22,7 @@ Needs `onboard/requirements.txt` in `.venv`, and the login in `.env`.
 
 Connecting takes 4 to 9 s, and longer just after a boot, because each SSH login loads the ROS setup. The connection then stays open.
 
-The dog's clock can be years wrong for the first minutes after a boot. The helper does not use it, but dates in the log can be wrong.
+The dog's clock can be years wrong for the first minutes after a boot, because its hardware clock forgets the time at every reboot. The helper does not use it, but dates in the log can be wrong.
 
 ## On the dog, as root
 

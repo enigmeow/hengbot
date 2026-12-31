@@ -15,6 +15,13 @@ ROOT = Path(__file__).resolve().parent.parent
 KNOWN = ROOT / "private/known_hosts"  # the dog's key, saved at first contact
 
 
+class _ToDog:
+    """The writing side. Closing paramiko's own file twice, which its clean-up does, raises an error."""
+
+    def __init__(self, file):
+        self.write, self.flush, self.close, self._file = file.write, file.flush, file.channel.shutdown_write, file
+
+
 def settings():
     lines = (line.strip() for line in (ROOT / ".env").read_text().splitlines())
     return {k: v.strip("'\"") for k, v in (line.split("=", 1) for line in lines if "=" in line and line[0] != "#")}
@@ -28,7 +35,7 @@ def connect(log=print):
                 timeout=15, allow_agent=False, look_for_keys=False)
     ssh.get_transport().set_keepalive(3)
     to_dog, from_dog, _ = ssh.exec_command("cd /opt/hengbot && exec python3 -B -m onboard.bridge")
-    client = Client(from_dog, to_dog, log)
+    client = Client(from_dog, _ToDog(to_dog), log)
     end = time.monotonic() + 40  # logging in took 4 to 9 s, and longer while the dog was still booting
     while client.alive and not client.trips and time.monotonic() < end:
         time.sleep(0.05)

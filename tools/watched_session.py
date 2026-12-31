@@ -23,6 +23,21 @@ from vision.__main__ import EMPTY, FOLDER
 from vision.eyes import Eyes
 
 
+def wait_for_standing(robot, eyes, timeout=45, steady=0.8):
+    """Its own behaviour stretches and bows. Wait until the dog and the camera both say standing for a moment."""
+    since, end = None, time.monotonic() + timeout
+    while time.monotonic() < end:
+        pose, age, problem = eyes.look()
+        if identify(robot.pose()) == "stand" and pose == "standing" and age < 0.5 and not problem:
+            since = since or time.monotonic()
+            if time.monotonic() - since >= steady:
+                return True
+        else:
+            since = None
+        time.sleep(0.05)
+    return False
+
+
 def main():
     onboard, wanted = "--onboard" in sys.argv, []
     for words in (a for a in sys.argv[1:] if a != "--onboard"):
@@ -61,6 +76,9 @@ def main():
     try:
         charge, _ = robot.battery()
         say(f"battery {charge:.0%}, hottest leg {max(robot.temperatures().values())} °C")
+        if not wait_for_standing(robot, eyes):
+            say("the dog and the camera did not both say standing, so I did nothing")
+            return 1
         ready = dog.prepare()
         if ready.status == DONE if onboard else ready:
             session = Watched(dog, eyes.look, say)

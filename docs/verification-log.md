@@ -131,10 +131,12 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - "Lie down" worked on the real dog and matched the stored lying pose. The camera program said "unsure", so the session stopped there as designed and "stand" was not tried. Pose naming needs work for this lying pose.
 - The dog went quiet for about 4 s once more, at 15:05. In 4 minutes of logging on both sides afterwards there was no such pause: 1126 answers, slowest 0.36 s. Cause still unknown.
 - Its own `network_config_` program asks for the Wi-Fi list about twice a second, and the chip scans in pairs roughly every 30 s. Answers during scans were no slower than at other times, so this is not shown to be the cause. Wi-Fi power saving is on.
-- Installed `sirius-helper` as a boot service (docs/onboard.md). Git was already on the dog. After `kill -9` systemd started it again. A beat and its answer took 0.15 s (median), 0.25 s at most, over 37. No move has been made through it.
+- Installed `sirius-helper` as a boot service (docs/onboard.md). Git was already on the dog. After `kill -9` systemd started it again. A beat and its answer took 0.15 s (median), 0.25 s at most, over 37.
 - Rebooted the dog: the helper started by itself about 8 s into the boot. The dog stood up by itself about 90 s after the reboot command.
 - Connecting failed three times in the first minutes. Each SSH login loads the ROS setup from `/root/.bashrc`, which took 9.1 s when measured, and our limit was 10 s. It is now 40 s.
-- About 33 s into that boot the system clock jumped forward to February 2030, after the dog's time service (chrony) had set it correctly. It was right again within about 4 minutes, without our help. The hardware clock stayed right. What makes it jump was not found.
+- About 33 s into that boot the system clock jumped forward to February 2030, after the dog's time service (chrony) had set it correctly. It was right again within about 4 minutes, without our help. What makes it jump was not found.
+- A second reboot: helper up by itself again, no jump. The hardware clock forgets the time at every reboot (it reads 1970), so a boot service that set the time from it could not work and was removed. The dog starts in November 2023 and chrony corrects it at about 28 s.
+- First move through the helper: "lie down" worked and matched the stored pose. The camera said "unsure" because the dog had turned partly away, so "stand" was not tried. Rule since widened, checked only on saved videos.
 
 ## Open questions
 
