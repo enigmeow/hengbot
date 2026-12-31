@@ -57,7 +57,9 @@ Avoid by default: `/ota/check` hangs for about 30 s while the update server is d
 
 **Pose units are unresolved.** The panel sends degree-like numbers, but `/transform/status` returns values that look like radians. Test with a small head move and compare.
 
-**Speed** is a fraction, not m/s. Owners report 0.10 marches in place and 0.45 to 0.50 walks.
+**Speed** is a fraction, not m/s. Owners report 0.10 marches in place and 0.45 to 0.50 walks. Here 0.45 walked backwards.
+
+**Starting to walk.** The first walk command after a boot can play a reset move of about 2.8 s instead of walking, while `/motor/mode` goes from 0 to 1. A walk can also be accepted and do nothing if it is stopped after 0.8 s. Check that `/transform/status` changes.
 
 ## Safe sequence for motion
 

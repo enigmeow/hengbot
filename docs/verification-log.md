@@ -144,6 +144,8 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - Walk command, backwards for 0.8 s at speed 0.45, in `ground` mode: the dog moved from 0.41 to 0.46 across the picture. Its own log (`/var/log/sirius_robot/nodes/`) shows this was mostly or only its reset move: the first walk command after a boot switches the motors to walking mode (`/motor/mode` 0 to 1) and plays `stand_default_returnPosition_brief.avi`, about 2.8 s in all.
 - Later, already in walking mode, the same 0.8 s command was logged as received but the dog did not move, and our program said "done". It now counts time from when the legs move, and fails if they don't.
 - Sit, stand, lie down, stand in one session: all worked, with the camera agreeing before and after each. Standing up from a sit is a forward leap of about 0.14 of the picture's width.
+- With that fix, the first real walk: motors already in walking mode, 0.8 s counted from the first leg movement, from 0.31 to 0.45 across the picture, ending in the stand pose. No slip or stumble seen in the pictures looked at.
+- Just before it, the link went silent for about 5 s and the helper refused to start the walk, as designed. The silences are still unexplained.
 - Two more requests over the direct Wi-Fi route timed out after 4 s. The session now asks only the helper.
 - The empty-mat picture is out of date. The camera wavered between standing and unsure for about 24 s before that session could start. With a new picture taken at 17:42, the same video went from 319 unsure pictures of 1128 to 19. Take a new one whenever the background has been touched.
 
