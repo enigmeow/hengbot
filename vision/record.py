@@ -1,13 +1,16 @@
 """Record the dog from outside and from its own side, on one clock.
 
 Each recording is stamped with the Mac's clock as its data arrives. The dog's video arrives
-late by an unknown delay (network and its own software): measure it and pass it to combine().
+late (network and its own software), which combine() corrects: see DOG_DELAY.
 Files in a session folder: webcam.mkv, dog.mkv, readings.jsonl, session.json, combined.mp4.
 """
+import array
 import json
+import math
 import subprocess
 import threading
 import time
+import wave
 
 from sirius.robot import RobotError
 from sirius.speech import choose_microphone, microphones
@@ -15,6 +18,7 @@ from sirius.speech import choose_microphone, microphones
 from .camera import CameraError, choose
 
 VIDEO_PORT = 8080
+DOG_DELAY = 0.16  # seconds its video arrives late: 0.12 to 0.19, from two claps seen by both cameras on 2026-12-31
 START_LIMIT = 15  # seconds for every source to deliver its first picture
 
 
@@ -108,11 +112,26 @@ class Readings:
         self._file.close()
 
 
-def record(folder, seconds, webcam, robot=None, dog_video=None, log=print, begun=lambda: None):
+def make_beep(path, rate=48000, seconds=0.12):
+    """A rising chirp, 1 to 4 kHz with a hard start: easy to find in a recording, unlike a steady tone."""
+    count = int(rate * seconds)
+    tone = [math.sin(2 * math.pi * (1000 + 1500 * i / count) * i / rate) * min(1, (count - i) / 480) for i in range(count)]
+    with wave.open(str(path), "wb") as out:
+        out.setparams((1, 2, rate, 0, "NONE", ""))
+        out.writeframes(array.array("h", (int(26000 * v) for v in tone)).tobytes())
+
+
+def play(path):
+    subprocess.Popen(["afplay", str(path)])
+
+
+def record(folder, seconds, webcam, robot=None, dog_video=None, log=print, begun=lambda: None, beep=None):
     """Record until the time is up or Ctrl-C. webcam and dog_video are ffmpeg input arguments.
 
     With a robot, saves its readings. With dog_video too, turns on its vision detection, which its
     video needs, and turns it off again at the end. Nothing else is sent. Returns the session's facts.
+    beep is a function that plays a sound file: called 1 s after the start and 1 s before the end, so
+    recordings with sound can be lined up, and checked for drift.
     """
     folder.mkdir(parents=True)
     videos, readings, lost, seeing, facts = [], None, [], False, {}
@@ -136,12 +155,20 @@ def record(folder, seconds, webcam, robot=None, dog_video=None, log=print, begun
         log("Recording.")
         begun()
         end = time.monotonic() + seconds
+        beeps = [end - seconds + 1, end - 1] if beep else []
+        if beep:
+            make_beep(folder / "beep.wav")
+            facts["beeps_asked"] = []
         while time.monotonic() < end:
             for v in videos:
                 if not v.running and v.name not in lost:
                     lost.append(v.name)
                     log(f"LOST the {v.name} video: {v.problem()}. The rest goes on.")
-            time.sleep(0.1)
+            if beeps and time.monotonic() >= beeps[0]:
+                beeps.pop(0)
+                facts["beeps_asked"].append(time.time())  # the speaker adds its own delay
+                beep(folder / "beep.wav")
+            time.sleep(0.02)
     except KeyboardInterrupt:
         log("Stopped early.")
     finally:
@@ -170,7 +197,7 @@ def start_of(path):
         raise CameraError(f"{path.name} has no pictures: {out.stderr.strip()}") from None
 
 
-def combine(folder, dog_delay=0.0):
+def combine(folder, dog_delay=DOG_DELAY):
     """Both videos side by side with the webcam's sound, lined up by clock. dog_delay: how late the dog's video arrives."""
     webcam, dog, out = folder / "webcam.mkv", folder / "dog.mkv", folder / "combined.mp4"
     apart = start_of(dog) - dog_delay - start_of(webcam)  # positive: the dog's video starts later

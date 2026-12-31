@@ -13,6 +13,7 @@ from sirius.poses import LIE, SIT, STAND
 from vision.camera import Camera, CameraError, parse_cameras
 from vision.markers import BODY, FLOOR, find, measure
 from vision.outline import CHANGED, Finder, Motion
+from vision.pose import LYING, SITTING, STANDING, UNSURE, Pose, name
 from vision.rings import find_rings
 from vision.scene import SIZE, draw
 from vision.states import FALLEN, MOVING, NOT_VISIBLE, OTHER, Watcher
@@ -115,7 +116,7 @@ class Reading(unittest.TestCase):
         camera.close()
 
 
-def room(dog=True, x=0, y=0, turn=0, rings=((-100, 10), (110, 10)), light=1.0, grain=4, bump=0, lamp=False):
+def room(dog=True, x=0, y=0, turn=0, legs=False, rings=((-100, 10), (110, 10)), light=1.0, grain=4, bump=0, lamp=False):
     """A pretend side view: white cloth, dark mat, a red thing on the wall, and a dark dog with red rings."""
     pattern = np.random.default_rng(7)
     frame = np.full((720, 1280, 3), 170, np.uint8)
@@ -132,6 +133,8 @@ def room(dog=True, x=0, y=0, turn=0, rings=((-100, 10), (110, 10)), light=1.0, g
         at = lambda px, py: tuple(int(v) for v in spin @ (600 + x + px, 470 + y + py, 1))
         body = np.array([at(*p) for p in ((-190, -140), (-130, -150), (-110, -50), (160, -40), (170, 50), (-120, 60), (-200, 0))])
         cv2.fillPoly(frame, [body], (12, 12, 12))
+        for foot in (((-100, 40), (-110, 190)), ((130, 40), (140, 190))) if legs else ():
+            cv2.line(frame, at(*foot[0]), at(*foot[1]), (12, 12, 12), 26)
         for ring in rings:
             cv2.circle(frame, at(*ring), 17, (105, 105, 170), 5)
     if bump:
@@ -164,10 +167,18 @@ class Outline(unittest.TestCase):
         self.assertEqual(self.finder.problem, CHANGED)
 
     def test_notices_a_bumped_camera_but_not_a_moving_dog(self):
-        for bump in (5, 15, 40):
+        for bump in (15, 40):
             self.assertTrue(self.finder.camera_moved(room(bump=bump)), bump)
         for x in (-150, 0, 250):
             self.assertFalse(self.finder.camera_moved(room(x=x, light=0.8)), x)
+
+    def test_corrects_a_small_bump(self):
+        finder = Finder(room(dog=False, grain=0))
+        for bump in (4, -3, 0):
+            self.assertFalse(finder.camera_moved(room(bump=bump)))
+            self.assertAlmostEqual(finder.shift[0], bump, delta=0.6)
+            self.assertIsNone(finder.find(room(dog=False, bump=bump)))
+            self.assertAlmostEqual(finder.find(room(bump=bump)).left, 400 + bump, delta=12)
 
     def test_rings_give_the_tilt_and_ignore_other_red_things(self):
         for turn in (0, 30, -30):
@@ -176,10 +187,30 @@ class Outline(unittest.TestCase):
             self.assertAlmostEqual(rings.tilt, turn, delta=2)
             self.assertAlmostEqual(rings.spacing, 210, delta=5)
 
-    def test_never_guesses_from_one_or_three_rings(self):
-        for rings in ((), ((-100, 10),), ((-100, 10), (0, 10), (110, 10))):
+    def test_a_lit_eye_is_not_a_leg_ring(self):
+        frame = room(rings=((-160, -80), (-100, 10), (110, 10)))
+        self.assertAlmostEqual(find_rings(frame, self.finder.find(frame)).tilt, 0, delta=2)
+
+    def test_never_guesses_from_one_or_too_many_rings(self):
+        for rings in ((), ((-100, 10),), ((-160, -80), (-100, 10)), ((-160, -80), (-100, 10), (0, 10), (110, 10))):
             frame = room(rings=rings)
             self.assertIsNone(find_rings(frame, self.finder.find(frame)))
+
+    def test_names_the_poses(self):
+        for words, given in ((LYING, {}), (STANDING, {"y": -150, "legs": True}), (SITTING, {"y": -60, "turn": -58, "legs": True}),
+                            (UNSURE, {"y": -60, "turn": 58, "legs": True})):
+            self.assertEqual(name(self.finder.find(room(**given))), words)
+
+    def test_an_arm_from_above_makes_the_pose_unsure(self):
+        frame = room()
+        cv2.line(frame, (600, 0), (600, 450), (60, 90, 60), 90)
+        self.assertEqual(name(self.finder.find(frame)), UNSURE)
+        self.assertEqual(name(None), UNSURE)
+
+    def test_a_pose_must_last_a_moment(self):
+        pose, dog = Pose(), self.finder.find(room())
+        self.assertEqual([pose.update(at, dog) for at in (0, 0.2, 0.35)], [UNSURE, UNSURE, LYING])
+        self.assertEqual([pose.update(0.4, None), pose.update(0.5, dog)], [UNSURE, UNSURE])
 
     def test_motion(self):
         def run(step):

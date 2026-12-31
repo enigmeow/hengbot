@@ -1,0 +1,47 @@
+"""Name the dog's pose from its outline: standing, sitting, lying, or unsure.
+
+Limits come from one dog, one camera spot and one session on 2026-12-31 (docs/vision-plan.md).
+"""
+import math
+
+import cv2
+
+STANDING, SITTING, LYING, UNSURE = "standing", "sitting", "lying", "unsure"
+_BODY = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))
+
+
+def slope(dog):
+    """Degrees the body slopes, without legs and tail. Positive: front higher. None if there is no body."""
+    body = cv2.moments(cv2.morphologyEx(dog.mask, cv2.MORPH_OPEN, _BODY), True)
+    if not body["m00"]:
+        return None
+    return math.degrees(math.atan2(2 * body["mu11"], body["mu20"] - body["mu02"]) / 2)
+
+
+def name(dog):
+    """The pose in one picture. Anything not clearly one of the three is unsure."""
+    if dog is None or dog.top == 0:  # an arm reaching in from above joins the outline
+        return UNSURE
+    tall, shape, angle = dog.height / (dog.mask.shape[0] * 2), dog.height / dog.width, slope(dog)
+    if angle is None:
+        return UNSURE
+    if tall < 0.41 and shape < 0.66 and 0 <= angle < 40:  # seen: tall up to 0.39, shape up to 0.61, slope 11 to 32
+        return LYING
+    if tall > 0.5 and angle > 48:  # seen: 0.56, slope 58 to 68
+        return SITTING
+    if tall > 0.43 and shape > 0.74 and abs(angle) < 18.5:  # seen: 0.44 to 0.63, slope up to 16
+        return STANDING
+    return UNSURE
+
+
+class Pose:
+    """A pose counts only once it has been seen without a break for a moment."""
+
+    def __init__(self, hold=0.3):
+        self.hold, self._name, self._since = hold, None, 0
+
+    def update(self, now, dog):
+        seen = name(dog)
+        if seen != self._name:
+            self._name, self._since = seen, now
+        return seen if now - self._since >= self.hold else UNSURE

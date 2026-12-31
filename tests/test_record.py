@@ -130,6 +130,14 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(facts["lost"], ["dog"])
         self.assertGreater(facts["pictures"]["webcam"], 50)
 
+    def test_beeps_near_the_start_and_the_end(self):
+        played = []
+        facts = record(self.folder, 3, TONE, log=self.log.append, beep=lambda path: played.append(path.stat().st_size))
+        self.assertEqual(len(played), 2)
+        self.assertGreater(played[0], 10000)
+        self.assertAlmostEqual(facts["beeps_asked"][0] - facts["all_running"], 1, delta=0.15)
+        self.assertAlmostEqual(facts["beeps_asked"][1] - facts["all_running"], 2, delta=0.15)
+
     def test_ctrl_c_finishes_the_files(self):
         def begun():
             raise KeyboardInterrupt

@@ -118,6 +118,13 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - The commanded pose after the real sit matches our sit pose.
 - **Gap:** the program only takes over a standing dog, so after a stop in a sit it cannot stand it up again. Switch it off and on.
 
+## 2026-12-31, "sit then stand" worked on the real dog
+
+- Battery 91%, unplugged, legs 33 °C. Taking over took about 6 s, because it was stretching; sit and stand together took 5.4 s including the checks. Every pose check passed, and there was no false fall alarm. The video agrees, with no slip or stumble visible in the frames looked at.
+- The camera program, run afterwards on the new video, named it standing, sitting, standing, with "unsure" during the two changes. This video was not used to tune it.
+- That is one run. The fall check has not been tried on a real fall.
+- Twice in this session the dog took more than 4 s to answer a request. Not explained. A stop could be late in the same way.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

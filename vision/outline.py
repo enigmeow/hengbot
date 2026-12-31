@@ -14,7 +14,8 @@ MIN_SHARE = 0.01  # of the picture; the lying dog covers about 0.08
 MAX_SHARE = 0.4  # more than this means the light or camera changed, not a dog
 CHANGED = "the picture no longer matches the empty mat"
 MOVED = "the camera has moved"
-MAX_SHIFT = 2  # full-size pixels
+MAX_SHIFT = 8  # full-size pixels; smaller shifts are corrected
+REACH = 31  # half-size pixels; pieces this close to the dog are its legs, cut off by a dark joint
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,7 @@ def _prepare(frame):
 class Finder:
     def __init__(self, empty):
         self.shape, self._empty = empty.shape, _prepare(empty)
-        self._corners = self._cut(empty)
+        self._original, self._corners, self.shift = empty, self._cut(empty), np.zeros(2)
         self.problem = None  # why the last answer was None
 
     def _cut(self, frame):
@@ -48,14 +49,26 @@ class Finder:
         return [gray[y, x] for y in (slice(0, h), slice(-h, None)) for x in (slice(0, w), slice(-w, None))]
 
     def camera_moved(self, frame):
-        """True if at least two corners agree that the picture has shifted. Slower: call it now and then."""
+        """True if the picture has shifted too far to correct. Corrects smaller shifts. Slower: call it now and then."""
         window = cv2.createHanningWindow(self._corners[0].shape[::-1], cv2.CV_32F)
         shifts = []
         for old, new in zip(self._corners, self._cut(frame)):
-            (x, y), trust = cv2.phaseCorrelate(old, new, window)
-            if trust > 0.3 and np.hypot(x, y) > MAX_SHIFT:
-                shifts.append((x, y))
-        return any(np.hypot(a[0] - b[0], a[1] - b[1]) < 2 for i, a in enumerate(shifts) for b in shifts[:i])
+            shift, trust = cv2.phaseCorrelate(old, new, window)
+            if trust > 0.3:
+                shifts.append(np.array(shift))
+        # Believe a shift only if at least two corners agree. A corner alone may hold the dog or a person.
+        groups = [[b for b in shifts if np.hypot(*(a - b)) < 2.5] for a in shifts]
+        group = max(groups, key=len, default=[])
+        if len(group) < 2:
+            return False
+        shift = np.median(group, axis=0)
+        if np.hypot(*shift) > MAX_SHIFT:
+            return True
+        if np.hypot(*(shift - self.shift)) > 0.5:
+            self.shift = shift
+            self._empty = _prepare(cv2.warpAffine(self._original, np.float32([[1, 0, shift[0]], [0, 1, shift[1]]]),
+                                                  self._original.shape[1::-1], borderMode=cv2.BORDER_REPLICATE))
+        return False
 
     def find(self, frame):
         """The Dog, or None. Then problem says whether the picture itself can't be trusted."""
@@ -80,6 +93,11 @@ class Finder:
         if area < MIN_SHARE * mask.size:
             return None
         dog = (labels == best).astype(np.uint8)
+        near = np.unique(labels[(cv2.dilate(dog, np.ones((REACH, REACH), np.uint8)) > 0) & (labels > 0)])
+        near = [n for n in near if stats[n, cv2.CC_STAT_AREA] > 40]
+        dog = np.isin(labels, near).astype(np.uint8)
+        x, y, w, h = cv2.boundingRect(dog)
+        area = int(dog.sum())
         contours, _ = cv2.findContours(dog, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         return Dog(x * 2, y * 2, w * 2, h * 2, area * 4, tuple(float(v) * 2 for v in middles[best]),
                    tuple(c * 2 for c in contours), dog, now.mean(axis=2))

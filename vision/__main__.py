@@ -24,7 +24,8 @@ from sirius.speech import SpeechError
 from .camera import Camera, CameraError
 from .markers import BODY, FLOOR, find, measure, picture
 from .outline import MOVED, Finder, Motion
-from .record import combine, dog_source, record, webcam_source
+from .pose import Pose
+from .record import DOG_DELAY, combine, dog_source, play, record, webcam_source
 from .rings import find_rings
 from .states import Watcher
 
@@ -133,7 +134,7 @@ def watch(args):
     empty = cv2.imread(str(EMPTY))
     if empty is None:
         raise CameraError("no picture of the empty mat. Clear the mat, then run: python -m vision background")
-    finder, motion = Finder(empty), Motion()
+    finder, motion, pose = Finder(empty), Motion(), Pose()
     camera = Camera.webcam(args.camera)
     stem = FOLDER / time.strftime("watch_%Y%m%d_%H%M%S")
     video, seen, frames, last, checked, moved = None, 0, 0, None, 0, False
@@ -152,11 +153,11 @@ def watch(args):
                     checked, moved = seen, finder.camera_moved(frame)
                 dog = finder.find(frame)
                 rings = find_rings(frame, dog) if dog else None
-                moving = motion.update(seen, dog)
+                moving, posture = motion.update(seen, dog), pose.update(seen, dog)
                 state = MOVED if moved else finder.problem or (
-                    "no dog seen" if not dog else {True: "moving", False: "still", None: "looking"}[moving])
+                    "no dog seen" if not dog else f"{posture}, " + {True: "moving", False: "still", None: "looking"}[moving])
                 log.write(json.dumps({
-                    "t": round(seen - start, 3), "wall": round(time.time(), 3), "state": state,
+                    "t": round(seen - start, 3), "wall": round(time.time(), 3), "state": state, "pose": posture,
                     "box": [dog.left, dog.top, dog.width, dog.height] if dog else None, "area": dog.area if dog else None,
                     "front": rings.front if rings else None, "back": rings.back if rings else None,
                     "tilt": round(rings.tilt, 1) if rings else None}) + "\n")
@@ -202,7 +203,7 @@ def record_all(args):
     print(f"Recording the webcam{'' if args.no_sound else ' and its microphone'}"
           f"{', the dog camera' if args.dog_camera else ''}{', the dog readings' if robot else ''} for {args.seconds:g} s.")
     facts = record(folder, args.seconds, source, robot, dog_source(robot) if args.dog_camera else None,
-                   begun=lambda: args.cue and subprocess.Popen(["say", args.cue]))
+                   begun=lambda: args.cue and subprocess.Popen(["say", args.cue]), beep=play if args.beep else None)
     print(json.dumps(facts, indent=1), folder, sep="\n")
     if args.dog_camera:
         print(combine(folder))
@@ -232,10 +233,11 @@ def main():
     p.add_argument("--dog-readings", action="store_true", help="also its readings; sends nothing")
     p.add_argument("--host", default=DEFAULT_HOST)
     p.add_argument("--cue", help="words to say out loud once everything is recording")
+    p.add_argument("--beep", action="store_true", help="play a beep near the start and the end, to line up sound recordings")
     p.set_defaults(run=record_all)
     p = sub.add_parser("combine")
     p.add_argument("folder", type=Path)
-    p.add_argument("--dog-delay", type=float, default=0, help="seconds the dog's video arrives late, once measured")
+    p.add_argument("--dog-delay", type=float, default=DOG_DELAY, help="seconds the dog's video arrives late")
     p.set_defaults(run=lambda a: print(combine(a.folder, a.dog_delay)))
     args = parser.parse_args()
     try:

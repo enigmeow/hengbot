@@ -18,11 +18,19 @@
 
 - `--dog-readings`: its commanded pose, what it is playing and its motion sensor, about 10 times a second or slower. Only reads.
 - `--dog-camera`: also the dog's own video over one connection, and `combined.mp4` with both side by side. Its video needs vision detection, so this turns it on, and **off again at the end, whatever it was before**. It moves nothing.
+- `--beep`: the Mac plays a short chirp 1 s after the start and 1 s before the end. Every microphone hears the same one, so their recordings can be lined up. The webcam's microphone heard both about 0.3 s after they were asked for, speaker delay included.
 - `--seconds 30`, `--no-sound`, `--cue "words"` (spoken once everything is recording).
 
-`python -m vision combine FOLDER --dog-delay 0.3` rebuilds the combined video once the dog's delay is known. The stamps say when data reached the Mac, not when it happened. Not done yet: the dog's microphone. How to fetch or delete its recordings is not known.
+`python -m vision combine FOLDER --dog-delay 0.16` rebuilds the combined video. The stamps say when data reached the Mac, not when it happened. Not done yet: the dog's microphone. How to fetch or delete its recordings is not known.
 
-With pretend cameras, a flash seen by both lines up within 0.1 s. **With the real webcam and its microphone** (10 s, 2026-12-31), one clap was heard within about a frame or two of the hands meeting; the sound's own stamps leave up to 0.08 s of doubt. 313 pictures, worst gap 150 ms, sound at 16 kHz. **Not tried yet:** the real dog's camera and readings.
+With pretend cameras, a flash seen by both lines up within 0.1 s. **With the real webcam and its microphone** (10 s, 2026-12-31), one clap was heard within about a frame or two of the hands meeting; the sound's own stamps leave up to 0.08 s of doubt. 313 pictures, worst gap 150 ms, sound at 16 kHz. 
+
+**First recording from both sides** (20 s, 2026-12-31, dog standing with its own behaviour on, no moves sent):
+
+- Its video is 640x360, about 16 pictures a second, with gaps up to 0.28 s. 116 readings, one about every 0.15 s, no errors.
+- It stretched by itself, and its camera swung down to the mat and back. From that alone, its video seemed 0.2 to 0.4 s late.
+- A second recording, with claps in front of its nose, is more exact: hands that meet at 0 s in the webcam meet **0.12 to 0.19 s** later in its video (two claps). `combine` corrects by 0.16 s.
+- Turning vision detection on once took over 4 s to answer, so that request now waits up to 20 s. A few minutes later a plain ping also went unanswered for 4 s; the next checks were normal. The cause is not known. **A stop sent during such a pause would be late too.**
 
 ## Privacy
 
@@ -103,11 +111,27 @@ With a white blanket behind the mat and a picture of the empty mat, tested on on
 - Standing, it counted as "moving" nearly all the time. This is real: in a later recording the movement dropped to nothing as soon as the program paused the dog's behaviour, and showed again during "look left".
 - Rings were found in only about half the standing frames of the saved video, and once gave a false tilt (-73 degrees, rings 73 pixels apart instead of 175). A distance check is needed.
 
-**To do:** put up with a small camera shift by correcting for it, check the distance between rings, name lying and standing. Sitting has not been recorded.
+## Naming poses, 2026-12-31: works on the saved videos
+
+`vision/pose.py` names standing, sitting and lying from the outline's height, shape and slope, or says "unsure". A name counts only after 0.3 s without a break. Scored on five saved videos of the real dog, against what is visible in them:
+
+| Pose | Frames | Right | Unsure | Wrong |
+|---|---|---|---|---|
+| Lying | 1421 | 1421 | 0 | 0 |
+| Standing | 3931 | 3729 | 202 | 0 |
+| Sitting | 641 | 641 | 0 | 0 |
+
+**These numbers flatter it.** The limits were chosen from the same videos: one dog, one camera spot, one session and only one sit. A new recording made afterwards, one real "sit then stand", was named correctly: standing, sitting, standing. It still needs a live run. Stretching, falling and lying on its side come out as unsure at best; none of them has been checked properly.
+
+Also changed:
+
+- Camera shifts up to 8 pixels are corrected; more is reported. In these videos the shift was 2 to 3 pixels, and the false "camera has moved" is gone.
+- The lower legs are joined to the outline again.
+- The dog's lit eye counted as a third ring, which hid the leg rings whenever it was on. It is now left out, and rings must be a believable distance apart. Rings are still missed in some views, so poses do not depend on them.
 
 ## Stages
 
-Each stage must pass before the next starts. **Now:** stage 0 passes, for markers and for the outline and rings. Stage 1 is partly done: still and moving work live, but tilt while lifted and delay are not measured. Because the markerless method came first, most of stage 5 is being done early: what remains is naming poses from the outline and rings.
+Each stage must pass before the next starts. **Now:** stage 0 passes, for markers and for the outline and rings. Stage 1 is partly done: still and moving work live, but tilt while lifted and delay are not measured. Because the markerless method came first, most of stage 5 is being done early: poses are named from the outline.
 
 | Stage | Build | Passes when |
 |---|---|---|
@@ -121,7 +145,7 @@ Each stage must pass before the next starts. **Now:** stage 0 passes, for marker
 
 ## States
 
-These are the marker version's states (`vision/states.py`). `watch` does not name poses yet. Standing, sitting, lying, moving, fallen, not visible, and other. Height is measured against a standing reference taken at the start. Expected values come from the dog's own action files (`sirius/poses.py`): lying is 121 lower than standing, sitting is 82 lower with the nose up about 35 degrees. Limits are first guesses until stage 2.
+These are the marker version's states (`vision/states.py`). `watch` uses standing, sitting, lying and unsure from `vision/pose.py`. Standing, sitting, lying, moving, fallen, not visible, and other. Height is measured against a standing reference taken at the start. Expected values come from the dog's own action files (`sirius/poses.py`): lying is 121 lower than standing, sitting is 82 lower with the nose up about 35 degrees. Limits are first guesses until stage 2.
 
 ## Known risks
 

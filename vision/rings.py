@@ -11,6 +11,7 @@ import numpy as np
 
 RADII = (6, 7.5, 9.5, 12, 15)  # in the half-size picture
 MIN_SCORE = 2.5  # real rings: 6.7 to 9.7 live, 3.3 or more in saved video; the rest of the dog: up to 1.1
+SPACING = (0.115, 0.21)  # of the picture's width; seen: 0.136 to 0.18. The eye to the front ring is 0.075
 APART = 25  # half-size pixels; closer hits are the same ring
 
 
@@ -51,7 +52,7 @@ _KERNELS = [_kernel(r) for r in RADII]
 
 
 def find_rings(frame, dog):
-    """Rings, or None unless exactly two places on the dog look like one."""
+    """Rings, or None unless it is clear which two places on the dog they are."""
     half = cv2.resize(frame, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
     red = np.clip(redness(half) - 5, 0, 30)
     score = np.max([cv2.filter2D(red, cv2.CV_32F, k, borderType=cv2.BORDER_REPLICATE) for k in _KERNELS], axis=0)
@@ -60,13 +61,17 @@ def find_rings(frame, dog):
     cv2.fillConvexPoly(area, cv2.convexHull(np.vstack(dog.contours)) // 2, 1)
     score[cv2.dilate(area, np.ones((9, 9), np.uint8)) == 0] = 0
     found = []
-    while len(found) < 3:
+    while len(found) < 4:
         _, best, _, (x, y) = cv2.minMaxLoc(score)
         if best < MIN_SCORE:
             break
         found.append((x * 2 + 0.5, y * 2 + 0.5, best))
         cv2.circle(score, (x, y), APART, 0, -1)
+    if len(found) == 3:  # its lit eye is a red ring too, and the highest one
+        found.remove(min(found, key=lambda ring: ring[1]))
     if len(found) != 2:
         return None
     front, back = sorted(found)
+    if not SPACING[0] < math.dist(front[:2], back[:2]) / frame.shape[1] < SPACING[1]:
+        return None
     return Rings(front[:2], back[:2], min(front[2], back[2]))

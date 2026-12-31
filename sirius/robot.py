@@ -106,7 +106,8 @@ class Robot:
 
     def set_vision(self, enabled):
         """Its video stream only sends pictures while this is on. Moves nothing."""
-        self._call("POST", "vision/detection", {"enabled": enabled})
+        # Took longer than 4 s to answer on the real dog. A separate client, so stop keeps its short limit.
+        Robot(self.host, self.port, self.interface, timeout=20)._call("POST", "vision/detection", {"enabled": enabled})
 
     def set_mode(self, mode):
         self._call("POST", "user/robot-mode", {"robot_mode": mode})
