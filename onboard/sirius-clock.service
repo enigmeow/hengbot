@@ -1,0 +1,16 @@
+# Installed on the dog as /etc/systemd/system/sirius-clock.service. See docs/onboard.md.
+# The dog boots with a date from 2023 although its hardware clock is right.
+[Unit]
+Description=Set the time from the hardware clock, before the time service starts
+Before=chrony.service ros2_launch.service sirius-helper.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=10
+SyslogLevel=warning
+# Only from 2026 up to 2100: a hardware clock that lost its power would say 1970 or so.
+ExecStart=/bin/sh -c 't=$$(cat /sys/class/rtc/rtc0/since_epoch); if [ "$$t" -gt 1767225600 ] && [ "$$t" -lt 4102444800 ]; then date -u -s "@$$t"; else echo "hardware clock not believable: $$t"; fi'
+
+[Install]
+WantedBy=multi-user.target
