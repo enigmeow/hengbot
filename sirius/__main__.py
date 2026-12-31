@@ -8,12 +8,11 @@ import wave
 
 from . import speech
 from .commands import COMMANDS, STOP, parse
-from .controller import Controller
+from .controller import MIN_CHARGE, Controller
 from .fake import FakeRobot
 from .keys import Keys, wait_for_end
 from .robot import DEFAULT_HOST, Robot, RobotError, Unreachable
 
-LOW_BATTERY = 0.3
 STOPPING = "  Stop accepted. It can keep moving for 2 to 3 seconds."
 DEFAULT_MIC = "C920"  # the webcam on this desk; override with --mic or SIRIUS_MIC
 
@@ -31,8 +30,8 @@ def show_status(robot):
           f"legs up to {max(temps.values(), default=0)} °C")
     if charging:
         print("It is plugged in. Unplug it before it moves.")
-    if charge < LOW_BATTERY:
-        print("Battery is low. Charge it soon.")
+    if charge < MIN_CHARGE:
+        print("Battery is too low to move. Charge it.")
 
 
 def confirm(args):

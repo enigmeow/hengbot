@@ -19,6 +19,11 @@ class FakeRobot:
         self.cancel_seconds = 0  # the real robot can take 2 to 3 seconds to stop
         self.unsafe = []  # moves that started from the wrong pose
         self.ignored = []  # moves requested while another was running
+        # Faults, all off. Tests turn them on.
+        self.charge, self.current = 0.9, -1.2
+        self.legs = dict.fromkeys(("front_left", "front_right", "back_left", "back_right"), 30)
+        self.idle_pose = lambda pose: pose  # its own movement, which the real status does not report
+        self.fault = lambda path: None  # "error" to answer with one, "drop" to hang up
         self.put(STAND)
         self._lock = threading.Lock()
         fake = self
@@ -28,11 +33,18 @@ class FakeRobot:
                 pass
 
             def do_GET(self):
-                self.reply(fake.get(self.path.removeprefix("/api/v1/").split("?")[0]))
+                path = self.path.removeprefix("/api/v1/").split("?")[0]
+                self.answer(path, lambda: fake.get(path))
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-                self.reply(fake.post(self.path.removeprefix("/api/v1/"), body))
+                path = self.path.removeprefix("/api/v1/")
+                self.answer(path, lambda: fake.post(path, body))
+
+            def answer(self, path, respond):
+                fault = fake.fault(path)
+                if fault != "drop":  # a dropped request never arrives
+                    self.reply(None if fault else respond())
 
             def reply(self, data):
                 body = json.dumps({"success": data is not None, "data": data,
@@ -50,9 +62,9 @@ class FakeRobot:
     def get(self, path):
         return {
             "system/ping": {},
-            "battery/status": {"percentage": 0.9, "current": -1.2, "is_charging": True},
+            "battery/status": {"percentage": self.charge, "current": self.current, "is_charging": True},
             "user/robot-mode": {"robot_mode": self.mode},
-            "motor/temperature": dict.fromkeys(("front_left", "front_right", "back_left", "back_right"), 30),
+            "motor/temperature": self.legs,
             "action/status": {"is_playing": time.monotonic() < self.playing_until, "file_path": self.file},
             "sensor/imu": {"linear_acceleration": {"x": 0, "y": 0, "z": self.gravity}},
             "transform/status": self._transform(),
@@ -87,7 +99,8 @@ class FakeRobot:
         """Moves steadily from start to end, and stays where a stop left it."""
         done = (min(time.monotonic(), self.playing_until) - self.began) / self.action_seconds if self.began else 1
         done = max(0, min(1, done))
-        return {k: v + (self.end[k] - v) * done for k, v in self.start.items()}
+        pose = {k: v + (self.end[k] - v) * done for k, v in self.start.items()}
+        return pose if time.monotonic() < self.playing_until else self.idle_pose(pose)
 
     def _transform(self):
         pose, feet = self.pose(), {}

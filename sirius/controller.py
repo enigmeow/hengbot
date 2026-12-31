@@ -8,6 +8,7 @@ Rules learned from a fall on 2026-12-31 (docs/verification-log.md):
 """
 import threading
 import time
+from dataclasses import dataclass
 
 from .commands import plan
 from .poses import STAND, identify, matches
@@ -15,8 +16,34 @@ from .robot import RobotError
 
 DEFAULT_TORQUE = 1500  # used only when the robot lists none
 MAX_MISSED = 3  # failed status checks in a row before giving up; Wi-Fi drops the odd one
+MIN_CHARGE = 0.3
+LEG_SENSORS = ("front_left", "front_right", "back_left", "back_right")
+MAX_LEG_TEMP = 55  # °C. Our own cautious limit, not the vendor's; the hottest seen is 46
 STANDING_HEIGHT = 120  # looser than a pose match, because it sways when idle
 HELP = "Switch it off, then on again: it stands up by itself when it starts."
+DONE, REFUSED, FAILED, STOPPED = "done", "refused", "failed", "stopped"
+
+
+class Refused(RobotError):
+    """A check said no, so the move was never sent."""
+
+
+@dataclass(frozen=True)
+class Result:
+    """How some commands ended. REFUSED means the next move was not sent; earlier ones may have run."""
+    status: str
+    reason: str = ""
+    completed: tuple = ()  # action files that finished, in order
+
+
+class _Job:
+    """One submission: its thread, its cancel flag and, at the end, its result."""
+    def __init__(self, target, commands):
+        self.cancel, self.completed, self.result = threading.Event(), [], None
+        self.thread = threading.Thread(target=target, args=(commands, self), daemon=True)
+
+    def finish(self, status, reason=""):
+        self.result = Result(status, reason, tuple(self.completed))
 
 
 class Controller:
@@ -28,7 +55,7 @@ class Controller:
         self.epoch = 0  # goes up with every stop
         self._lock = threading.RLock()
         self._cancel = threading.Event()
-        self._worker = None
+        self._job = None
 
     def prepare(self):
         """Take over from the robot's own behaviour. Returns False, having sent nothing, if it can't."""
@@ -70,24 +97,36 @@ class Controller:
 
     @property
     def busy(self):
-        return self._worker is not None and self._worker.is_alive()
+        return self._job is not None and self._job.thread.is_alive()
 
     def submit(self, commands, epoch=None):
         """Start commands if the dog is free. Returns True if started.
 
         Pass the epoch from when the user spoke, so a stop since then wins.
         """
+        return isinstance(self._start(commands, epoch), _Job)
+
+    def run(self, commands, epoch=None):
+        """Like submit, but wait for the end and return a Result."""
+        job = self._start(commands, epoch)
+        if isinstance(job, Result):
+            return job
+        job.thread.join()
+        return job.result
+
+    def _start(self, commands, epoch):
+        """The new _Job, or a Result saying why there is none."""
         epoch = self.epoch if epoch is None else epoch
         with self._lock:
             if self.busy:
                 self.log("  Still busy, so I ignored that. Press s to stop it.")
-                return False
+                return Result(REFUSED, "Still busy with an earlier command")
             if epoch != self.epoch:
-                return False
-            self._cancel = threading.Event()
-            self._worker = threading.Thread(target=self._run, args=(commands, self._cancel), daemon=True)
-            self._worker.start()
-            return True
+                return Result(REFUSED, "There was a stop after this was asked for")
+            self._job = _Job(self._run, commands)
+            self._cancel = self._job.cancel
+            self._job.thread.start()
+            return self._job
 
     def stop(self):
         """Ask it to stop. True if the robot accepted; it can still move for 2 to 3 seconds."""
@@ -96,7 +135,7 @@ class Controller:
         ok = self._send_stop()  # at once, without waiting for the lock
         with self._lock:
             self._cancel.set()  # may be a newer command than the one above
-            worker = self._worker
+            worker = self._job and self._job.thread
             if worker and worker.is_alive():
                 worker.join(self.robot.timeout * 3 + 1)
                 ok = self._send_stop() and not worker.is_alive()  # in case a play crossed with the first stop
@@ -111,49 +150,94 @@ class Controller:
             return False
 
     def wait(self, timeout=None):
-        if self._worker:
-            self._worker.join(timeout)
+        """The latest command's Result, or None if it is still going or there was none."""
+        if self._job:
+            self._job.thread.join(timeout)
+            return self._job.result
 
-    def _run(self, commands, cancel):
+    def _run(self, commands, job):
         try:
-            self._wait_until_free(cancel)
-            if cancel.is_set():
-                return
-            posture = identify(self.robot.pose())
-            if posture is None:
-                self.log("  The dog is not in a pose I know, so I won't move it. " + HELP)
-                return
-            steps = plan(commands, posture)
-            if not steps:
-                self.log("  Already there.")
-            for step in steps:
-                self._step(*step, cancel)
-                if cancel.is_set():
-                    return
+            job.finish(*self._steps(commands, job))
         except RobotError as exc:
+            refused = isinstance(exc, Refused)
+            job.finish(STOPPED if refused and job.cancel.is_set() else REFUSED if refused else FAILED, str(exc))
             self.log(f"  {exc}. Stopping.")
             self._send_stop()
+        except Exception as exc:
+            job.finish(FAILED, f"Unexpected error: {exc!r}")
+            raise
+
+    def _steps(self, commands, job):
+        """Do the commands. Returns the status and reason."""
+        self._wait_until_free(job.cancel)
+        if job.cancel.is_set():
+            return STOPPED,
+        posture = identify(self.robot.pose())
+        if posture is None:
+            reason = "The dog is not in a pose I know, so I won't move it. " + HELP
+            self.log("  " + reason)
+            return REFUSED, reason
+        steps = plan(commands, posture)
+        if not steps:
+            self.log("  Already there.")
+            return DONE, "Already there"
+        for step in steps:
+            if self._step(*step, job.cancel):
+                job.completed.append(step[0])
+            if job.cancel.is_set():
+                return STOPPED,
+        return DONE,
 
     def _wait_until_free(self, cancel):
         if not self._settled(cancel=cancel) and not cancel.is_set():
-            raise RobotError("The dog is still doing something else")
+            raise Refused("The dog is still doing something else")
+
+    # Anything unreadable, missing or not a number refuses the move.
+    def _check_battery(self):
+        try:
+            charge, charging = self.robot.battery()
+            enough = charge >= MIN_CHARGE
+        except (RobotError, KeyError, TypeError) as exc:
+            raise Refused(f"Could not read the battery, so I won't move it ({exc})") from exc
+        if charging:
+            raise Refused("The dog is charging. Unplug it before it moves")
+        if not enough:
+            raise Refused(f"Battery is at {charge:.0%} and needs {MIN_CHARGE:.0%} to move")
+
+    def _check_legs(self):
+        try:
+            temps = self.robot.temperatures()
+            hot = [f"{leg} {temps[leg]} °C" for leg in LEG_SENSORS if not temps[leg] < MAX_LEG_TEMP]
+        except (RobotError, KeyError, TypeError) as exc:
+            raise Refused(f"Could not read every leg temperature, so I won't move it ({exc})") from exc
+        if hot:
+            raise Refused(f"Too hot to move, the limit is {MAX_LEG_TEMP} °C: {', '.join(hot)}")
 
     def _step(self, name, before, after, cancel):
+        """Play one move. True if it finished, False if stopped."""
         if name not in self.torques:
-            raise RobotError(f"The robot has no action called {name}")
+            raise Refused(f"The robot has no action called {name}")
         self._wait_until_free(cancel)
-        if not self.robot.upright():
-            raise RobotError("The dog is not upright")
-        if not matches(self.robot.pose(), before):
-            raise RobotError(f"Refused {name}: it starts from the {before} pose and the dog is not in it")
+        if not cancel.is_set():
+            self._check_battery()
+        if not cancel.is_set():
+            self._check_legs()
         if cancel.is_set():
-            return
+            return False
+        if not self.robot.upright():
+            raise Refused("The dog is not upright")
+        if not matches(self.robot.pose(), before):
+            raise Refused(f"Refused {name}: it starts from the {before} pose and the dog is not in it")
+        if cancel.is_set():
+            return False
         self.robot.play(f"{self.base}/{name}", self.torques[name] or DEFAULT_TORQUE)
-        if self._finished(name, cancel):
-            if not self.robot.upright():
-                raise RobotError("The dog fell over")
-            if not matches(self.robot.pose(), after):
-                raise RobotError(f"{name} did not end in the {after} pose")
+        if not self._finished(name, cancel):
+            return False
+        if not self.robot.upright():
+            raise RobotError("The dog fell over")
+        if not matches(self.robot.pose(), after):
+            raise RobotError(f"{name} did not end in the {after} pose")
+        return True
 
     def _finished(self, name, cancel):
         """Wait for this action to start and end. False if cancelled."""
