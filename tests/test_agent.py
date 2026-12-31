@@ -183,6 +183,16 @@ class Requests(AgentTest):
         self.assertIn("It sat down.", self.text())
         self.assertEqual([m["role"] for m in self.brain.messages], ["user", "assistant", "user", "assistant"])
 
+    def test_an_unfit_dog_is_left_alone_and_the_reason_is_given(self):
+        self.fake.charge, log = 0.2, []
+        self.controller.took_over, self.controller.log = False, log.append
+        sent = len(self.fake.calls)
+        self.dog = Dog(self.controller, self.confirm)
+        self.ask()
+        self.assertEqual((self.sent, len(self.fake.calls)), ([], sent))
+        self.assertIn("Battery", " ".join(log))
+        self.assertNotIn("Switch it off", self.text())  # wrong advice for a low battery
+
     def test_a_problem_ends_the_request_without_asking_claude_again(self):
         self.fake.charge = 0.1
         self.ask(reply(call("do_command", name="sit"), call("do_command", name="dance")))

@@ -54,7 +54,7 @@ class Dog:
 
     def new_request(self):
         self.epoch, self.moves = self.controller.epoch, 0
-        self.ended = "" if self.ready else "The dog could not be taken over, so nothing will move. " + HELP
+        self.ended = "" if self.ready else "I could not take over the dog, so nothing will move. The reason was given when the program started."
 
     def check_stop(self):
         """End the request if there has been a stop since it began."""
