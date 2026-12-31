@@ -18,6 +18,10 @@ A small program of ours that runs on the dog, so moves and safety checks do not 
 | Show the dog's state, moves nothing | `.venv/bin/python -m onboard.link` |
 | Moves with the camera check. **Moves the dog** | `.venv/bin/python tools/watched_session.py --onboard stand` |
 
+| Walk back to the middle of the picture. **Moves the dog** | `.venv/bin/python tools/watched_session.py --onboard center` |
+
+A walk lasts 1.5 s at most. The helper times and stops it on the dog, and ends it early if the Mac goes quiet, the dog tips over or a stop arrives. If the helper itself crashed mid-walk, nothing would send the stop.
+
 Needs `onboard/requirements.txt` in `.venv`, and the login in `.env`.
 
 Connecting takes 4 to 9 s, and longer just after a boot, because each SSH login loads the ROS setup. The connection then stays open.

@@ -31,7 +31,11 @@ def wait_for_standing(robot, eyes, timeout=45, steady=0.8):
     since, end = None, time.monotonic() + timeout
     while time.monotonic() < end:
         pose, age, problem = eyes.look()
-        if identify(robot.pose()) == "stand" and pose == "standing" and age < 0.5 and not problem:
+        try:
+            named = identify(robot.pose())
+        except RobotError:  # a short silence: wait it out
+            named = None
+        if named == "stand" and pose == "standing" and age < 0.5 and not problem:
             since = since or time.monotonic()
             if time.monotonic() - since >= steady:
                 return True
@@ -86,22 +90,26 @@ def main():
         with open(f"{stem}_dog.jsonl", "w") as log:
             while not done.wait(0.08):
                 try:
-                    pose = watcher.pose()
-                    log.write(json.dumps({"wall": round(time.time(), 3), "named": identify(pose), "playing": watcher.playing(), "pose": pose}) + "\n")
+                    state = dog.state() if onboard else {"pose": watcher.pose(), "playing": watcher.playing()}
+                    state["named"] = identify(state["pose"])
+                    log.write(json.dumps({"wall": round(time.time(), 3), **state}) + "\n")
                 except (RobotError, KeyError, TypeError) as exc:
                     log.write(json.dumps({"wall": round(time.time(), 3), "error": str(exc)}) + "\n")
 
     if onboard:
         from onboard.link import connect
-        dog = connect(say)
+        robot = dog = connect(say)  # ask only the helper, not the API over Wi-Fi
     else:
         dog = Controller(robot, log=say)
     eyes = Eyes(cv2.imread(str(EMPTY)), stem)
     reader, status = threading.Thread(target=readings), 1
     reader.start()
     try:
-        charge, _ = robot.battery()
-        say(f"battery {charge:.0%}, hottest leg {max(robot.temperatures().values())} °C")
+        if onboard:
+            charge, hottest = dog.state()["charge"], dog.state()["hottest"]
+        else:
+            (charge, _), hottest = robot.battery(), max(robot.temperatures().values())
+        say(f"battery {charge:.0%}, hottest leg {hottest} °C")
         if not wait_for_standing(robot, eyes):
             say("the dog and the camera did not both say standing, so I did nothing")
             return 1
