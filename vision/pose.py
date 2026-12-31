@@ -25,13 +25,14 @@ def name(dog):
     tall, shape, angle = dog.height / (dog.mask.shape[0] * 2), dog.height / dog.width, slope(dog)
     if angle is None:
         return UNSURE
-    if tall < 0.48 and shape < 0.66 and 0 <= angle < 40:  # seen: tall up to 0.45, shape up to 0.61, slope 11 to 32
+    # A standing dog whose lower legs are missed can be 0.47 tall, so above 0.41 lying also needs a clear slope.
+    if tall < 0.48 and shape < 0.66 and (0 if tall < 0.41 else 22) <= angle < 40:  # seen: tall up to 0.45, shape up to 0.61
         return LYING
     if tall < 0.36 and shape < 0.8 and 0 <= angle < 40:  # turned partly away, so shorter from front to back: seen 0.32, 0.71
         return LYING
     if tall > 0.5 and angle > 48:  # seen: 0.56, slope 58 to 68
         return SITTING
-    if tall > 0.43 and shape > 0.74 and abs(angle) < 18.5:  # seen: 0.44 to 0.63, slope up to 16
+    if tall > 0.43 and shape > 0.68 and abs(angle) < 18.5:  # seen: 0.44 to 0.63, shape from 0.70, slope up to 16
         return STANDING
     return UNSURE
 

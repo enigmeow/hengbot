@@ -44,6 +44,8 @@ def connect(log=print):
     def close_both():
         close()
         ssh.close()
+        for file in (to_dog, from_dog):  # paramiko's clean-up can flush a buffer that is already gone
+            file.flush = lambda: None
     client.close = close_both
     if not client.trips:
         close_both()

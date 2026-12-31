@@ -21,6 +21,9 @@ LEG_SENSORS = ("front_left", "front_right", "back_left", "back_right")
 MAX_LEG_TEMP = 55  # °C. Our own cautious limit, not the vendor's; the hottest seen is 46
 STANDING_HEIGHT = 120  # looser than a pose match, because it sways when idle
 HELP = "Switch it off, then on again: it stands up by itself when it starts."
+MAX_WALK = 1.5  # seconds
+WALK_SPEED = 0.45  # a fraction; owners report 0.10 marches in place and 0.45 walks
+WALK_RESEND = 0.3
 DONE, REFUSED, FAILED, STOPPED = "done", "refused", "failed", "stopped"
 
 
@@ -34,6 +37,12 @@ class Result:
     status: str
     reason: str = ""
     completed: tuple = ()  # action files that finished, in order
+
+
+@dataclass(frozen=True)
+class WalkBack:
+    """A short walk backwards from standing. Give it to run() in place of a list of commands."""
+    seconds: float
 
 
 class _Job:
@@ -208,6 +217,8 @@ class Controller:
             reason = f"The dog changed from {job.expected} to {posture} by itself, so I won't move it"
             self.log("  " + reason)
             return REFUSED, reason
+        if isinstance(commands, WalkBack):
+            return self._walk(commands.seconds, posture, job.cancel)
         steps = plan(commands, posture)
         if not steps:
             self.log("  Already there.")
@@ -253,6 +264,19 @@ class Controller:
         """Play one move. True if it finished, False if stopped."""
         if name not in self.torques:
             raise Refused(f"The robot has no action called {name}")
+        if not self._may_start(name, before, cancel):
+            return False
+        self.robot.play(f"{self.base}/{name}", self.torques[name] or DEFAULT_TORQUE)
+        if not self._finished(name, cancel):
+            return False
+        if self._fell():
+            raise RobotError("The dog fell over")
+        if not matches(self.robot.pose(), after):
+            raise RobotError(f"{name} did not end in the {after} pose")
+        return True
+
+    def _may_start(self, name, before, cancel):
+        """Every check before a move. True to go, False if stopped, and raises Refused if a check says no."""
         self._wait_until_free(cancel)
         if not cancel.is_set():
             self._check_battery()
@@ -266,16 +290,44 @@ class Controller:
             raise Refused(f"Refused {name}: it starts from the {before} pose and the dog is not in it")
         if problem := self.permit():
             raise Refused(problem)
+        return not cancel.is_set()
+
+    def _walk(self, seconds, posture, cancel):
+        if posture != STAND or not 0 < seconds <= MAX_WALK:
+            return REFUSED, f"I only walk from standing, for up to {MAX_WALK} s"
+        if not self._may_start("a walk", STAND, cancel):
+            return STOPPED,
+        reason = ""
+        try:
+            self.robot.set_mode("ground")
+            if not self._may_start("a walk", STAND, cancel):  # the mode change may have moved it
+                return STOPPED,
+            end, tipped = time.monotonic() + seconds, 0
+            while not reason and time.monotonic() < end and not cancel.is_set():
+                self.robot.walk_back(WALK_SPEED)
+                resend = min(end, time.monotonic() + WALK_RESEND)
+                while not reason and time.monotonic() < resend and not cancel.wait(0.05):
+                    tipped = 0 if self.robot.upright() else tipped + 1
+                    reason = "The dog tipped over" if tipped >= 3 else self.permit() or ""
+        finally:
+            self._end_walk()
         if cancel.is_set():
-            return False
-        self.robot.play(f"{self.base}/{name}", self.torques[name] or DEFAULT_TORQUE)
-        if not self._finished(name, cancel):
-            return False
+            return STOPPED,
         if self._fell():
             raise RobotError("The dog fell over")
-        if not matches(self.robot.pose(), after):
-            raise RobotError(f"{name} did not end in the {after} pose")
-        return True
+        if not self._settled() or not matches(self.robot.pose(), STAND):
+            raise RobotError("The walk did not end in the stand pose")
+        return (FAILED, reason + ", so I ended the walk") if reason else (DONE,)
+
+    def _end_walk(self, tries=5):
+        for attempt in range(tries):
+            try:
+                self.robot.stop()
+                self.robot.set_mode("desktop")
+                return
+            except RobotError:
+                if attempt == tries - 1:
+                    raise
 
     def _fell(self, checks=5, gap=0.1):
         """Not upright in every check. One bad reading can be just the jolt of landing, as on 2026-12-31."""

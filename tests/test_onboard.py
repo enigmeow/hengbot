@@ -12,7 +12,7 @@ import unittest
 from onboard.client import Client
 from onboard.helper import Helper
 from sirius.commands import TRANSITIONS, parse
-from sirius.controller import DONE, REFUSED
+from sirius.controller import DONE, REFUSED, WalkBack
 from sirius.fake import FakeRobot
 from sirius.robot import Robot
 from sirius.watched import SEEN_AS, Watched
@@ -112,6 +112,12 @@ class OnboardTest(unittest.TestCase):
         self.link.quiet = True
         time.sleep(3)
         self.assertEqual(len(self.fake.played()), 1)
+
+    def test_walks_back_a_little(self):
+        self.mac.prepare()
+        self.assertEqual(self.mac.run(WalkBack(0.4)).status, DONE)
+        self.assertEqual(self.mac.run(WalkBack(9)).status, REFUSED)
+        self.assertEqual((len(self.fake.walked), self.fake.walking_since), (1, None))
 
     def test_a_late_stop_still_stops(self):
         self.mac.prepare()

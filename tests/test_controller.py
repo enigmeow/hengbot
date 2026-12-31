@@ -3,7 +3,7 @@ import time
 import unittest
 
 from sirius.commands import TRANSITIONS, parse
-from sirius.controller import Controller
+from sirius.controller import DONE, FAILED, REFUSED, STOPPED, Controller, WalkBack
 from sirius.fake import FakeRobot
 from sirius.poses import LIE, POSES, SIT, STAND, identify
 from sirius.robot import Robot, RobotError
@@ -231,3 +231,49 @@ class Stopping(ControllerTest):
         self.do("dance")
         self.assertIsNone(self.robot.playing())
         self.said("too long")
+
+
+class Walking(ControllerTest):
+    def walk(self, seconds=0.5):
+        return self.dog.run(WalkBack(seconds), None, STAND)
+
+    def test_walks_then_stops_and_leaves_walking_mode(self):
+        self.assertEqual(self.walk().status, DONE)
+        self.assertEqual(len(self.fake.walked), 1)
+        self.assertLess(self.fake.walked[0], 1)
+        self.assertEqual((self.fake.walking_since, self.fake.mode), (None, "desktop"))
+
+    def test_only_short_and_only_from_standing(self):
+        self.assertEqual([self.walk(s).status for s in (0, 5, float("nan"))], [REFUSED] * 3)
+        self.fake.put(LIE)
+        self.assertEqual(self.walk().status, REFUSED)
+        self.assertEqual(self.fake.walked, [])
+
+    def test_stop_ends_it(self):
+        threading.Timer(0.6, self.dog.stop).start()
+        self.assertEqual(self.walk(1.5).status, STOPPED)
+        self.assertIsNone(self.fake.walking_since)
+        self.assertLess(sum(self.fake.walked), 1.2)
+
+    def test_tipping_over_ends_it(self):
+        self.dog._may_start = lambda *args: setattr(self.fake, "gravity", 0) or True
+        self.assertEqual(self.walk(1.5).status, FAILED)
+        self.assertIsNone(self.fake.walking_since)
+        self.assertLess(sum(self.fake.walked), 1)
+
+    def test_losing_the_mac_ends_it(self):
+        self.dog.permit = lambda: "The Mac has gone quiet" if self.fake.walking_since else None
+        self.assertEqual(self.walk(1.5).status, FAILED)
+        self.assertIsNone(self.fake.walking_since)
+        self.assertLess(sum(self.fake.walked), 0.5)
+
+    def test_a_lost_stop_is_sent_again(self):
+        left = [2]
+
+        def fault(path):
+            if path == "gait/stop" and self.fake.walking_since and left[0]:
+                left[0] -= 1
+                return "error"
+        self.fake.fault = fault
+        self.assertEqual(self.walk().status, DONE)
+        self.assertIsNone(self.fake.walking_since)

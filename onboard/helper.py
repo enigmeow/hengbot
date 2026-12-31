@@ -9,6 +9,7 @@ and each connection has to take over the dog again. Standard library only, Pytho
 
 In:  {"beat": n, "at": t}   several times a second, t from the sender's clock
      {"id": n, "at": t, "do": "prepare"}   {"id": n, "at": t, "do": "run", "command": name, "expected": posture}
+     {"id": n, "at": t, "do": "walk_back", "seconds": s}   short; it ends early if the Mac goes quiet
      {"stop": true}         always obeyed, however late
 Out: {"state": {...}}   {"log": text}   {"id": n, "status": ..., "reason": ..., "completed": [...]}
 """
@@ -22,7 +23,7 @@ import threading
 import time
 
 from sirius.commands import COMMANDS
-from sirius.controller import DONE, FAILED, REFUSED, Controller, Result
+from sirius.controller import DONE, FAILED, REFUSED, Controller, Result, WalkBack
 from sirius.poses import identify
 from sirius.robot import Robot, RobotError
 
@@ -102,6 +103,8 @@ class Helper:
             return Result(REFUSED, problem)
         if message.get("do") == "prepare":
             return Result(DONE) if self.controller.prepare() else Result(REFUSED, "I could not take over the dog")
+        if message.get("do") == "walk_back":
+            return self.controller.run(WalkBack(float(message["seconds"])), epoch, "stand")
         command = BY_NAME.get(message.get("command"))
         if message.get("do") != "run" or command is None or not message.get("expected"):
             return Result(REFUSED, "I don't know that request")

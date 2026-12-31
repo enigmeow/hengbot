@@ -3,6 +3,9 @@
     .venv/bin/python tools/watched_session.py "lie down" stand
     .venv/bin/python tools/watched_session.py --onboard stand     through the helper on the dog
 
+"center" walks the dog backwards in short steps until it is in the middle of the picture. It needs
+--onboard, so that the walk is stopped by the dog itself, and the dog facing the left of the picture.
+
 The dog must be on the floor, standing, unplugged, and with a person within reach. MOVES THE DOG.
 """
 import json
@@ -15,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2
 
 from sirius.commands import STOP, parse
-from sirius.controller import DONE, Controller
+from sirius.controller import DONE, FAILED, REFUSED, Controller, Result, WalkBack
 from sirius.poses import identify
 from sirius.robot import Robot, RobotError
 from sirius.watched import Watched
@@ -38,9 +41,32 @@ def wait_for_standing(robot, eyes, timeout=45, steady=0.8):
     return False
 
 
+def center(session, eyes, say, middle=0.5, near=0.05, most=5):
+    """Backwards is to the right in the picture. Stops if a step does not bring it closer."""
+    for step in range(most + 1):
+        before = eyes.across()
+        if before is None:
+            return Result(REFUSED, "The camera does not see the dog")
+        say(f"  the dog is at {before:.2f} across the picture")
+        if before >= middle - near:
+            return Result(DONE)
+        if step == most:
+            break
+        result = session.run(WalkBack(0.8 if step == 0 else 1.2))
+        if result.status != DONE:
+            return result
+        after = eyes.across()
+        if after is None or after < before + 0.005:
+            return Result(FAILED, f"That step went from {before} to {after}, not towards the middle")
+    return Result(FAILED, "Still not in the middle after all steps")
+
+
 def main():
     onboard, wanted = "--onboard" in sys.argv, []
     for words in (a for a in sys.argv[1:] if a != "--onboard"):
+        if words == "center" and onboard:
+            wanted.append(words)
+            continue
         commands, note = parse(words)
         if commands == STOP or len(commands) != 1:
             sys.exit(f"one command each: {words!r} {note or ''}")
@@ -82,8 +108,12 @@ def main():
         ready = dog.prepare()
         if ready.status == DONE if onboard else ready:
             session = Watched(dog, eyes.look, say)
-            results = [session.run(command) for command in wanted]
-            status = any(r.status != DONE for r in results)
+            for command in wanted:
+                result = center(session, eyes, say) if command == "center" else session.run(command)
+                status = result.status != DONE
+                if status:
+                    say(f"ended: {result.reason}")
+                    break
         time.sleep(1.5)
         say(f"end: the dog says {identify(robot.pose())}, the camera says {eyes.look()[0]}")
     except BaseException as exc:

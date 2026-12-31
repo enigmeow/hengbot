@@ -21,6 +21,7 @@ class FakeRobot:
         self.sway = 0  # moves on its own by this much while its status says idle, until paused
         self.sways_when_paused = False
         self.seeing = False  # vision detection, which its video needs
+        self.walking_since, self.walked = None, []  # seconds of each walk
         self.unsafe = []  # moves that started from the wrong pose
         self.ignored = []  # moves requested while another was running
         # Faults, all off. Tests turn them on.
@@ -84,6 +85,12 @@ class FakeRobot:
                     return {}  # the real robot also says "success" when it ignores a request
                 self.file = body["file_path"]
                 self._begin(self.file.rsplit("/", 1)[-1])
+            elif path == "gait/move/backward":
+                self.walking_since = self.walking_since or time.monotonic()
+            elif path == "gait/stop":
+                if self.walking_since:
+                    self.walked.append(time.monotonic() - self.walking_since)
+                self.walking_since = None
             elif path == "action/stop":
                 self.playing_until = min(self.playing_until, time.monotonic() + self.cancel_seconds)
             elif path == "user/robot-mode":
@@ -92,7 +99,7 @@ class FakeRobot:
                 self.seeing = body["enabled"]
             elif path == "behavior/pause":
                 self.paused = body["paused"]
-            elif path not in ("behavior/random-action", "gait/stop"):
+            elif path not in ("behavior/random-action",):
                 return None
         return {}
 

@@ -112,6 +112,10 @@ class Robot:
     def set_mode(self, mode):
         self._call("POST", "user/robot-mode", {"robot_mode": mode})
 
+    def walk_back(self, speed):
+        """Lasts about a third of a second, so resend it. Only gait/stop surely ends it."""
+        self._call("POST", "gait/move/backward", {"speed": speed})
+
     def play(self, path, torque):
         """Success only means the request arrived. Check playing() to see if it was accepted."""
         self._call("POST", "action/play", {"file_path": path, "torque": torque})

@@ -254,3 +254,17 @@ class LiveEyes(unittest.TestCase):
                 time.sleep(0.01)
             eyes.close()
         self.assertEqual((seen, eyes.look()[2]), ({UNSURE, LYING}, "the camera stopped"))
+
+
+class NearMisses(unittest.TestCase):
+    """Measurements from the real dog that were close to the wrong name: (tall, shape, slope)."""
+
+    def test_names(self):
+        from unittest import mock
+        import vision.pose as pose
+
+        for tall, shape, angle, wanted in ((0.469, 0.71, 8.1, STANDING), (0.467, 0.64, 8.1, UNSURE), (0.458, 0.647, 6.6, UNSURE),
+                                           (0.447, 0.545, 30, LYING), (0.317, 0.713, 18, LYING), (0.406, 0.541, 26, LYING)):
+            dog = mock.Mock(top=100, height=tall * 720, width=tall * 720 / shape, mask=np.zeros((360, 640), np.uint8))
+            with self.subTest(tall=tall, shape=shape), mock.patch.object(pose, "slope", return_value=angle):
+                self.assertEqual(name(dog), wanted)
