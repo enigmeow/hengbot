@@ -29,7 +29,7 @@ def connect(log=print):
     ssh.get_transport().set_keepalive(3)
     to_dog, from_dog, _ = ssh.exec_command("cd /opt/hengbot && exec python3 -B -m onboard.bridge")
     client = Client(from_dog, to_dog, log)
-    end = time.monotonic() + 10
+    end = time.monotonic() + 40  # logging in took 4 to 9 s, and longer while the dog was still booting
     while client.alive and not client.trips and time.monotonic() < end:
         time.sleep(0.05)
     close = client.close

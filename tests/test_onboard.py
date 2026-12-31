@@ -199,3 +199,16 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(second.run(parse("sit")[0], None, "stand").status, REFUSED)
         self.assertEqual(self.fake.played(), [])
         self.assertIsNone(self.program.poll())
+
+    def test_a_long_life_leaves_no_files_open(self):
+        def files():
+            listed = subprocess.run(["lsof", "-a", "-p", str(self.program.pid), "-U"], capture_output=True, text=True)
+            return len(listed.stdout.splitlines())
+        self.connect().close()
+        time.sleep(1)
+        before = files()
+        for _ in range(3):
+            self.connect().close()
+        time.sleep(1)
+        self.assertGreater(before, 0)
+        self.assertEqual(files(), before)

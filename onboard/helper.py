@@ -168,9 +168,16 @@ def serve(path, port, sessions=None):
         while sessions is None or sessions > 0:
             connection, _ = server.accept()
             print("connected", flush=True)
-            with connection:
-                connection.settimeout(SILENT)
-                Helper(Robot("127.0.0.1", port), connection.makefile("r"), connection.makefile("w")).run()
+            connection.settimeout(SILENT)
+            with connection, connection.makefile("r") as source:
+                sink = connection.makefile("w")
+                try:
+                    Helper(Robot("127.0.0.1", port), source, sink).run()
+                finally:
+                    try:
+                        sink.close()  # or every session would leave a file open
+                    except OSError:
+                        pass
             print("disconnected", flush=True)
             sessions = sessions and sessions - 1
 
