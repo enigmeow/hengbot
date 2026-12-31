@@ -187,3 +187,11 @@ class Outline(unittest.TestCase):
             return [motion.update(i / 15, self.finder.find(room(y=-step * i))) for i in range(8)]
         self.assertEqual((run(0)[0], run(0)[-1], run(6)[-1]), (None, False, True))
         self.assertIsNone(Motion().update(1, None))
+
+    def test_uneven_light_is_not_motion(self):
+        motion, answers = Motion(), []
+        for i in range(8):
+            frame = room().astype(np.float32)
+            frame[560:, :700] *= 0.6 if i % 2 else 0.55  # a shadow on the mat, next to the dog
+            answers.append(motion.update(i / 15, self.finder.find(np.clip(frame, 0, 255).astype(np.uint8))))
+        self.assertNotIn(True, answers)

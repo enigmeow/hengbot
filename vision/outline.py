@@ -8,7 +8,8 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-LIMIT = 0.35  # how different a place must be, as a ratio of brightness (log scale)
+LIMIT = 0.55  # lower makes patches of mat flicker in and out; how different a place must be, as a ratio of brightness (log scale)
+LOOSE = 0.35  # for noticing that the whole picture changed
 MIN_SHARE = 0.01  # of the picture; the lying dog covers about 0.08
 MAX_SHARE = 0.4  # more than this means the light or camera changed, not a dog
 CHANGED = "the picture no longer matches the empty mat"
@@ -26,6 +27,7 @@ class Dog:
     middle: tuple
     contours: tuple  # to draw it
     mask: np.ndarray  # half size, 1 where the dog is
+    gray: np.ndarray  # half size, brightness corrected for the camera's own adjustments
 
 
 def _prepare(frame):
@@ -59,11 +61,13 @@ class Finder:
         """The Dog, or None. Then problem says whether the picture itself can't be trusted."""
         if frame.shape != self.shape:
             raise ValueError("the empty picture has a different size")
-        ratio = _prepare(frame) / self._empty
-        ratio /= np.median(ratio[::4, ::4].reshape(-1, 3), axis=0)  # the camera adjusts its own brightness
-        mask = (np.abs(np.log(ratio)).max(axis=2) > LIMIT).astype(np.uint8)
+        now = _prepare(frame)
+        now /= np.median((now / self._empty)[::4, ::4].reshape(-1, 3), axis=0)  # the camera adjusts its brightness
+        ratio = now / self._empty
+        change = np.abs(np.log(ratio)).max(axis=2)
+        mask = (change > LIMIT).astype(np.uint8)
         self.problem = None
-        if mask.mean() > MAX_SHARE:
+        if np.mean(change > LOOSE) > MAX_SHARE:
             self.problem = CHANGED
             return None
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
@@ -78,25 +82,30 @@ class Finder:
         dog = (labels == best).astype(np.uint8)
         contours, _ = cv2.findContours(dog, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         return Dog(x * 2, y * 2, w * 2, h * 2, area * 4, tuple(float(v) * 2 for v in middles[best]),
-                   tuple(c * 2 for c in contours), dog)
+                   tuple(c * 2 for c in contours), dog, now.mean(axis=2))
 
 
 class Motion:
-    """Is the outline changing? Compares it with the outline a moment earlier."""
+    """Is the dog moving? Compares the picture where the dog is with a moment earlier.
 
-    def __init__(self, window=0.3, limit=0.04):
-        self.window, self.limit, self._recent = window, limit, deque()
+    Comparing outlines instead flickers: their edges shift while nothing moves.
+    """
+
+    def __init__(self, window=0.3, change=0.15, share=0.03):
+        self.window, self.change, self.share, self._recent = window, change, share, deque()
 
     def update(self, now, dog):
         """True, False, or None when there is not enough to judge."""
         if dog is None:
             self._recent.clear()
             return None
-        self._recent.append((now, dog.mask))
+        self._recent.append((now, dog))
         while len(self._recent) > 1 and now - self._recent[1][0] >= self.window:
             self._recent.popleft()
         before, old = self._recent[0]
         if now - before < self.window:
             return None
-        changed = np.count_nonzero(old != dog.mask) / max(1, np.count_nonzero(old | dog.mask))
-        return changed > self.limit
+        where = (old.mask | dog.mask) > 0
+        change = np.log(dog.gray[where] / old.gray[where])
+        changed = np.abs(change - np.median(change)) > self.change  # all of it changing alike is light
+        return bool(changed.mean() > self.share)

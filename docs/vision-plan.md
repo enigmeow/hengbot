@@ -69,9 +69,20 @@ With a white blanket behind the mat and a picture of the empty mat, tested on on
 
 `vision/outline.py`, `vision/rings.py` and `python -m vision background` / `watch` now do this. **Not tested yet:** live video, a moving dog, a standing dog, and naming stand, sit and lie. `watch` only says still, moving, no dog seen, or that the picture can't be trusted. The marker tools (`sheet`, `markers`) stay for checking accuracy.
 
+## First live test, 2026-12-31: dog switched off, lifted by hand
+
+20 seconds: about 11 s still, lifted by the body with an arm in view, put down.
+
+- 599 frames, 30 a second, worst gap 102 ms. Delay from the real movement to the answer is not measured.
+- Before the lift: "still" throughout, both rings in every full second, tilt steady at 2.7 to 3.2 degrees.
+- The lift was noticed. **No tilt was measured during it:** skin looks like ring red, so the finder saw too many candidates and gave no answer, as it should.
+- After it was put down, the live program flickered between still and moving. Patches of mat were right at the outline's limit. Fixed: a stricter outline, and motion now compares the picture itself, not the outline.
+- Replaying the saved video through the fixed code gives one long "moving" for the lift, and three wrong ones of 0.07 to 0.17 s. The fix has not been run live.
+- Saved video dulls the red, so replays score rings lower than live.
+
 ## Stages
 
-Each stage must pass before the next starts. **Now:** stage 0 passes, for markers and for the outline and rings. Stage 1 has worked on still photos only; the live test has not been run. Because the markerless method came first, most of stage 5 is being done early: what remains is naming poses from the outline and rings.
+Each stage must pass before the next starts. **Now:** stage 0 passes, for markers and for the outline and rings. Stage 1 is partly done: still and moving work live, but tilt while lifted and delay are not measured. Because the markerless method came first, most of stage 5 is being done early: what remains is naming poses from the outline and rings.
 
 | Stage | Build | Passes when |
 |---|---|---|

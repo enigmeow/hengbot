@@ -85,7 +85,7 @@ In `talk`, hold **space** to speak. **s** stops and **q** quits. The program tur
 
 ### Watch it with a camera (early)
 
-`vision/` finds the dog in a fixed camera's picture by comparing it with the empty floor, and measures its tilt from the red rings on its legs. It only watches. So far it has worked on still photos and drawn scenes, not live. It needs `ffmpeg` and macOS; setup is in [docs/vision-plan.md](docs/vision-plan.md).
+`vision/` finds the dog in a fixed camera's picture by comparing it with the empty floor, and measures its tilt from the red rings on its legs. It only watches. So far it has had one live test, with the dog switched off; it cannot name poses yet. It needs `ffmpeg` and macOS; setup is in [docs/vision-plan.md](docs/vision-plan.md).
 
 ```bash
 uv venv && uv pip install -r vision/requirements.txt

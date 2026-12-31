@@ -92,6 +92,10 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - The camera program sends nothing to the dog. It has not been run live, and has not seen the dog move, stand or sit.
 - All 71 tests pass, on drawn scenes and the simulated dog.
 
+## 2026-12-31, camera: first live test, dog switched off
+
+- 20 s with a lift by hand: still, moving and put-down were seen at 30 frames a second. Flickering afterwards was fixed and checked on the saved video only. No tilt while an arm was in view. Details in [vision-plan.md](vision-plan.md).
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
@@ -105,7 +109,7 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 
 ## Next steps
 
-1. Camera live test, with the dog switched off: still, lifted gently by hand, still again.
+1. Record the dog standing, sitting and lying, so the camera program can name poses.
 2. With the dog charged to at least 80% and unplugged, retest one typed command at a time, starting with "look left", before using `talk` again. The fixed program has not yet moved the real dog.
 3. React to something, such as turning the head toward a detected face.
 4. After 2027-01-02, recheck the vendor portal for the Core API reference, pose units and update guidance.

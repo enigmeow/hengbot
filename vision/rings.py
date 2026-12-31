@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 RADII = (6, 7.5, 9.5, 12, 15)  # in the half-size picture
-MIN_SCORE = 4.5  # the real rings scored 6.7 to 9.7, and nothing else on the dog reached 3
+MIN_SCORE = 2.5  # real rings: 6.7 to 9.7 live, 3.3 or more in saved video; the rest of the dog: up to 1.1
 APART = 25  # half-size pixels; closer hits are the same ring
 
 
@@ -55,7 +55,10 @@ def find_rings(frame, dog):
     half = cv2.resize(frame, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
     red = np.clip(redness(half) - 5, 0, 30)
     score = np.max([cv2.filter2D(red, cv2.CV_32F, k, borderType=cv2.BORDER_REPLICATE) for k in _KERNELS], axis=0)
-    score[cv2.dilate(dog.mask, np.ones((9, 9), np.uint8)) == 0] = 0
+    # The outline can have a bite taken out of it at a ring, so search everything it stretches around.
+    area = np.zeros(score.shape, np.uint8)
+    cv2.fillConvexPoly(area, cv2.convexHull(np.vstack(dog.contours)) // 2, 1)
+    score[cv2.dilate(area, np.ones((9, 9), np.uint8)) == 0] = 0
     found = []
     while len(found) < 3:
         _, best, _, (x, y) = cv2.minMaxLoc(score)
