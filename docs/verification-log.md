@@ -138,12 +138,14 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - A second reboot: helper up by itself again, no jump. The hardware clock forgets the time at every reboot (it reads 1970), so a boot service that set the time from it could not work and was removed. The dog starts in November 2023 and chrony corrects it at about 28 s.
 - First move through the helper: "lie down" worked and matched the stored pose. The camera said "unsure" because the dog had turned partly away, so "stand" was not tried. Rule since widened, checked only on saved videos.
 
-## 2026-12-31 evening, stand up and a first short walk through the helper
+## 2026-12-31 evening, stand up and what looked like a first walk
 
 - Battery 98%, legs 24 °C. "Lie down" then "stand" both worked through the helper, and the video shows a clean stand-up. The camera said "unsure" afterwards, so the session reported a failure: the outline missed the grey lower legs, and a moved blanket added bits. Rule corrected.
-- First walk: backwards for 0.8 s at speed 0.45, in `ground` mode with the gait mode left as it was. The dog moved from 0.41 to 0.46 across the picture, stopped, and ended in the stand pose. No slip seen in the pictures looked at. One walk only.
+- Walk command, backwards for 0.8 s at speed 0.45, in `ground` mode: the dog moved from 0.41 to 0.46 across the picture. Its own log (`/var/log/sirius_robot/nodes/`) shows this was mostly or only its reset move: the first walk command after a boot switches the motors to walking mode (`/motor/mode` 0 to 1) and plays `stand_default_returnPosition_brief.avi`, about 2.8 s in all.
+- Later, already in walking mode, the same 0.8 s command was logged as received but the dog did not move, and our program said "done". It now counts time from when the legs move, and fails if they don't.
+- Sit, stand, lie down, stand in one session: all worked, with the camera agreeing before and after each. Standing up from a sit is a forward leap of about 0.14 of the picture's width.
 - Two more requests over the direct Wi-Fi route timed out after 4 s. The session now asks only the helper.
-- The empty-mat picture is out of date. The camera wavered between standing and unsure for about 24 s before that session could start.
+- The empty-mat picture is out of date. The camera wavered between standing and unsure for about 24 s before that session could start. With a new picture taken at 17:42, the same video went from 319 unsure pictures of 1128 to 19. Take a new one whenever the background has been touched.
 
 ## Open questions
 

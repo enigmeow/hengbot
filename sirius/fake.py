@@ -22,6 +22,8 @@ class FakeRobot:
         self.sways_when_paused = False
         self.seeing = False  # vision detection, which its video needs
         self.walking_since, self.walked = None, []  # seconds of each walk
+        self.motor_mode, self.walk_delay = 1, 0.2  # the legs start this long after the command
+        self.resets = 0
         self.unsafe = []  # moves that started from the wrong pose
         self.ignored = []  # moves requested while another was running
         # Faults, all off. Tests turn them on.
@@ -70,6 +72,7 @@ class FakeRobot:
             "battery/status": {"percentage": self.charge, "current": self.current, "is_charging": True},
             "user/robot-mode": {"robot_mode": self.mode},
             "motor/temperature": self.legs,
+            "motor/mode": {"current_mode": self.motor_mode},
             "action/status": {"is_playing": time.monotonic() < self.playing_until, "file_path": self.file},
             "sensor/imu": {"linear_acceleration": {"x": 0, "y": 0, "z": self.gravity}},
             "transform/status": self._transform(),
@@ -86,7 +89,10 @@ class FakeRobot:
                 self.file = body["file_path"]
                 self._begin(self.file.rsplit("/", 1)[-1])
             elif path == "gait/move/backward":
-                self.walking_since = self.walking_since or time.monotonic()
+                if self.motor_mode != 1:  # the real robot plays its reset move instead of walking
+                    self.motor_mode, self.resets = 1, self.resets + 1
+                else:
+                    self.walking_since = self.walking_since or time.monotonic()
             elif path == "gait/stop":
                 if self.walking_since:
                     self.walked.append(time.monotonic() - self.walking_since)
@@ -113,6 +119,8 @@ class FakeRobot:
         done = (min(time.monotonic(), self.playing_until) - self.began) / self.action_seconds if self.began else 1
         done = max(0, min(1, done))
         pose = {k: v + (self.end[k] - v) * done for k, v in self.start.items()}
+        if self.walking_since and time.monotonic() - self.walking_since > self.walk_delay:
+            pose["body tran_z"] += 15 * math.sin(time.monotonic() * 12)
         if self.sway and (self.sways_when_paused or not self.paused):
             pose["body tran_z"] += self.sway * math.sin(time.monotonic() * 20)
         return pose if time.monotonic() < self.playing_until else self.idle_pose(pose)

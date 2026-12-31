@@ -255,6 +255,19 @@ class Walking(ControllerTest):
         self.assertIsNone(self.fake.walking_since)
         self.assertLess(sum(self.fake.walked), 1.2)
 
+    def test_a_walk_the_dog_ignores_is_a_failure(self):
+        """As on 2026-12-31: accepted, but the legs never moved."""
+        self.fake.walk_delay = 99
+        result = self.walk()
+        self.assertEqual(result.status, FAILED)
+        self.assertIn("did not move", result.reason)
+        self.assertIsNone(self.fake.walking_since)
+
+    def test_the_reset_move_does_not_count_as_walking(self):
+        self.fake.motor_mode = 0
+        self.assertEqual(self.walk().status, DONE)
+        self.assertEqual((self.fake.resets, len(self.fake.walked)), (1, 1))
+
     def test_tipping_over_ends_it(self):
         self.dog._may_start = lambda *args: setattr(self.fake, "gravity", 0) or True
         self.assertEqual(self.walk(1.5).status, FAILED)

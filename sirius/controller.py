@@ -24,6 +24,7 @@ HELP = "Switch it off, then on again: it stands up by itself when it starts."
 MAX_WALK = 1.5  # seconds
 WALK_SPEED = 0.45  # a fraction; owners report 0.10 marches in place and 0.45 walks
 WALK_RESEND = 0.3
+WALK_START = 2.5  # seconds for the legs to start moving; the robot accepts walks it then ignores
 DONE, REFUSED, FAILED, STOPPED = "done", "refused", "failed", "stopped"
 
 
@@ -42,7 +43,7 @@ class Result:
 @dataclass(frozen=True)
 class WalkBack:
     """A short walk backwards from standing. Give it to run() in place of a list of commands."""
-    seconds: float
+    seconds: float  # counted from when the legs start to move
 
 
 class _Job:
@@ -302,13 +303,16 @@ class Controller:
             self.robot.set_mode("ground")
             if not self._may_start("a walk", STAND, cancel):  # the mode change may have moved it
                 return STOPPED,
-            end, tipped = time.monotonic() + seconds, 0
-            while not reason and time.monotonic() < end and not cancel.is_set():
+            if not self.robot.walking_ready():
+                self.log("  Its motors are not in walking mode, so it plays its reset move first.")
                 self.robot.walk_back(WALK_SPEED)
-                resend = min(end, time.monotonic() + WALK_RESEND)
-                while not reason and time.monotonic() < resend and not cancel.wait(0.05):
-                    tipped = 0 if self.robot.upright() else tipped + 1
-                    reason = "The dog tipped over" if tipped >= 3 else self.permit() or ""
+                cancel.wait(self.start_grace * 2)  # it took 2.8 s, and a stop would interrupt it
+                self.robot.stop()
+                if not self._may_start("a walk", STAND, cancel):
+                    return STOPPED,
+                if not self.robot.walking_ready():
+                    raise Refused("Its motors did not change to walking mode")
+            reason = self._keep_walking(seconds, cancel)
         finally:
             self._end_walk()
         if cancel.is_set():
@@ -318,6 +322,28 @@ class Controller:
         if not self._settled() or not matches(self.robot.pose(), STAND):
             raise RobotError("The walk did not end in the stand pose")
         return (FAILED, reason + ", so I ended the walk") if reason else (DONE,)
+
+    def _keep_walking(self, seconds, cancel):
+        """Walk for this long once the legs move. Returns why it ended early, or ""."""
+        still, began, moving, sent, tipped = self.robot.pose(), time.monotonic(), None, 0, 0
+        while not cancel.is_set():
+            now = time.monotonic()
+            if moving and now - moving >= seconds:
+                return ""
+            if not moving and now - began >= WALK_START:
+                return "The dog took the command but its legs did not move"
+            if now - sent >= WALK_RESEND:
+                self.robot.walk_back(WALK_SPEED)
+                sent = now
+            tipped = 0 if self.robot.upright() else tipped + 1
+            if tipped >= 3:
+                return "The dog tipped over"
+            if problem := self.permit():
+                return problem
+            if not moving and moved(still, self.robot.pose()):
+                moving = time.monotonic()
+            cancel.wait(0.05)
+        return ""
 
     def _end_walk(self, tries=5):
         for attempt in range(tries):

@@ -72,6 +72,10 @@ class Robot:
     def mode(self):
         return self._call("GET", "user/robot-mode")["robot_mode"]
 
+    def walking_ready(self):
+        """True if the motors are in walking mode. If not, the first walk command plays a reset move instead."""
+        return self._call("GET", "motor/mode")["current_mode"] == 1
+
     def temperatures(self):
         data = self._call("GET", "motor/temperature")
         return {k: v for k, v in data.items() if k.startswith(("front", "back"))}
