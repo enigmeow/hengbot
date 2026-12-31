@@ -3,7 +3,7 @@ import threading
 import time
 import unittest
 
-from sirius.commands import parse
+from sirius.commands import TRANSITIONS, parse
 from sirius.controller import DONE, FAILED, MAX_LEG_TEMP, MIN_CHARGE, REFUSED, STOPPED
 from sirius.poses import LIE, POSES, SIT, STAND
 
@@ -191,6 +191,30 @@ class TakingOver(FaultTest):
                 self.assertEqual((len(self.fake.calls), dog.took_over), (sent, False), reason)
                 self.said(reason)
                 self.assertNotIn("Support the dog", " ".join(self.log))  # it still looks after itself
+
+
+class ExpectedPosture(FaultTest):
+    def changes_while_settling(self, posture):
+        self.dog.settle = 0.3
+        timer = threading.Timer(0.1, self.fake.put, (posture,))
+        timer.start()
+        self.addCleanup(timer.join)
+
+    def test_refuses_if_the_dog_changed_posture_while_settling(self):
+        self.changes_while_settling(LIE)
+        self.check(self.dog.run(parse("dance")[0], None, STAND), REFUSED, "from stand to lie")
+        self.assertEqual(self.fake.played(), [])
+
+    def test_refuses_even_if_that_left_nothing_to_do(self):
+        self.changes_while_settling(SIT)
+        self.check(self.dog.run(parse("sit")[0], None, STAND), REFUSED, "from stand to sit")
+
+    def test_moves_if_the_posture_is_as_expected(self):
+        self.check(self.dog.run(parse("sit")[0], None, STAND), DONE, completed=(SIT_DOWN,))
+
+    def test_without_it_the_plan_follows_the_dog(self):
+        self.changes_while_settling(LIE)
+        self.check(self.dog.run(parse("sit")[0]), DONE, completed=(TRANSITIONS[LIE, SIT],))
 
 
 class Unreliable(FaultTest):

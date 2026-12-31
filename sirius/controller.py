@@ -38,7 +38,8 @@ class Result:
 
 class _Job:
     """One submission: its thread, its cancel flag and, at the end, its result."""
-    def __init__(self, target, commands):
+    def __init__(self, target, commands, expected):
+        self.expected = expected
         self.cancel, self.completed, self.result = threading.Event(), [], None
         self.thread = threading.Thread(target=target, args=(commands, self), daemon=True)
 
@@ -115,15 +116,18 @@ class Controller:
         """
         return isinstance(self._start(commands, epoch), _Job)
 
-    def run(self, commands, epoch=None):
-        """Like submit, but wait for the end and return a Result."""
-        job = self._start(commands, epoch)
+    def run(self, commands, epoch=None, expected=None):
+        """Like submit, but wait for the end and return a Result.
+
+        Pass the posture the user approved the move from, to refuse if the dog has left it since.
+        """
+        job = self._start(commands, epoch, expected)
         if isinstance(job, Result):
             return job
         job.thread.join()
         return job.result
 
-    def _start(self, commands, epoch):
+    def _start(self, commands, epoch, expected=None):
         """The new _Job, or a Result saying why there is none."""
         epoch = self.epoch if epoch is None else epoch
         with self._lock:
@@ -135,7 +139,7 @@ class Controller:
                 return Result(REFUSED, "Still busy with an earlier command")
             if epoch != self.epoch:
                 return Result(REFUSED, "There was a stop after this was asked for")
-            self._job = _Job(self._run, commands)
+            self._job = _Job(self._run, commands, expected)
             self._cancel = self._job.cancel
             self._job.thread.start()
             return self._job
@@ -188,6 +192,10 @@ class Controller:
         posture = identify(self.robot.pose())
         if posture is None:
             reason = "The dog is not in a pose I know, so I won't move it. " + HELP
+            self.log("  " + reason)
+            return REFUSED, reason
+        if job.expected is not None and posture != job.expected:
+            reason = f"The dog changed from {job.expected} to {posture} by itself, so I won't move it"
             self.log("  " + reason)
             return REFUSED, reason
         steps = plan(commands, posture)

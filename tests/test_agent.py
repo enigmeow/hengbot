@@ -157,6 +157,15 @@ class Confirming(AgentTest):
         self.dog.use("do_command", {"name": "dance"})
         self.assertEqual((len(self.questions), self.fake.played()), (1, []))
 
+    def test_posture_change_just_after_yes(self):
+        self.controller.settle = 0.3
+        timer = threading.Timer(0.1, self.fake.put, (LIE,))
+        self.addCleanup(timer.join)
+        self.answers = [lambda: timer.start() or True]
+        self.dog.use("do_command", {"name": "dance"})
+        self.assertEqual((len(self.questions), self.fake.played()), (1, []))
+        self.assertIn("from stand to lie", self.dog.ended)
+
     def test_stop_just_after_yes(self):
         real = self.controller.run
         self.controller.run = lambda *given: self.controller.stop() and real(*given)

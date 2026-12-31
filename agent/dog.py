@@ -96,14 +96,14 @@ class Dog:
             return self._end(f"The limit is {MAX_MOVES} moves for one request.")
         self.moves += 1
         try:
-            agreed = self._agree(command)
+            posture = self._agree(command)
         except RobotError as exc:
             return self._end(f"Could not read the dog: {exc}")
         if self.check_stop():
             return self.ended, True
-        if not agreed:
+        if not posture:
             return "The dog is already in that posture, so nothing moved.", False
-        result = self.controller.run([command], self.epoch)
+        result = self.controller.run([command], self.epoch, posture)
         if result.status == STOPPED:
             return self._end(STOPPED_REQUEST)
         if result.status != DONE:
@@ -111,29 +111,29 @@ class Dog:
         return f"{command.name}: done.", False
 
     def _agree(self, command):
-        """True once the user has said yes to exactly these steps, False if there are none. Else ends the request."""
+        """The posture the user approved the steps from, or None if there are no steps or the request has ended."""
         approved = None
         for asked in range(MAX_QUESTIONS + 1):
             posture = identify(self.robot.pose())
             if posture is None:
                 self._end("The dog is not in a pose I know. " + HELP)
-                return False
+                return None
             steps = plan([command], posture)
             if not steps:
-                return False
+                return None
             if steps == approved:
-                return True
+                return posture
             if asked == MAX_QUESTIONS:
                 break
             if self.confirm(describe(command, steps)) is not True:
                 if not self.check_stop():
                     self._end("You did not say yes, so nothing moved.")
-                return False
+                return None
             if self.check_stop():
-                return False
+                return None
             approved = steps
         self._end("The dog keeps changing its pose, so I gave up.")
-        return False
+        return None
 
 
 def describe(command, steps):
