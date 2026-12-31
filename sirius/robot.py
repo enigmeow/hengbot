@@ -1,6 +1,7 @@
 """REST client for the robot (firmware 2.4.5, port 8088). Payloads: docs/rest-api.md."""
 import http.client
 import json
+import math
 import socket
 import sys
 
@@ -64,6 +65,8 @@ class Robot:
     def battery(self):
         """(fraction 0-1, charging). The robot's own charging flag is wrong, so use the current."""
         data = self._call("GET", "battery/status")
+        if not math.isfinite(data["current"]):
+            raise RobotError("battery/status: the current is not a number")
         return data["percentage"], data["current"] > 0.05
 
     def mode(self):

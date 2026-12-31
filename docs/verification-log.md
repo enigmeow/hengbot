@@ -96,6 +96,12 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 
 - 20 s with a lift by hand: still, moving and put-down were seen at 30 frames a second. Flickering afterwards was fixed and checked on the saved video only. No tilt while an arm was in view. Details in [vision-plan.md](vision-plan.md).
 
+## 2026-12-31, fitness checks and a simulated agent (simulated dog only)
+
+- The controller now checks battery, charging and leg temperature before taking over and before each move, and sends a stop after an unexpected error.
+- `agent/` lets Claude pick commands for the simulated dog. It has not yet talked to the real Claude API.
+- **Not seen on the real dog:** whether the current falls to about 0 when it is full and still plugged in, which would hide that from the charging check.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

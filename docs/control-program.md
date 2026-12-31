@@ -52,6 +52,10 @@ Postures matter: playing an action from the wrong posture can flip the dog. The 
 
 If the pose is not one of the four in `poses.py`, for example after a stop midway, nothing moves. Switch the dog off and on: it stands up by itself when it starts. It takes over only from standing, and only once the pose has held still for 2 seconds after its own behaviour is paused. `/action/status` cannot show that, because it leaves out the dog's own actions. So say "stand" before you quit. We never play the reset action, which assumes the dog is already standing.
 
+It also refuses to take over or move when the battery is under 30%, the dog is charging, a leg is at 55 °C or more, or any of those can't be read. **Always unplug it yourself:** near full charge the current can be close to 0, so a plugged-in dog can look unplugged. If the battery or heat limit is reached after it has taken over, support the dog and switch it off, because its own lie-down is paused.
+
+`Controller.run()` returns a `Result`: done, refused, failed or stopped, with the reason and the moves that finished.
+
 Switched off until their poses are understood: shake left and sleep. A stop can take 2 to 3 seconds to take effect.
 
 ## Reading action files
@@ -71,4 +75,4 @@ Files go in `action_files/`, which is not in git because they are Hengbot's. The
 3. Run `python3 -m sirius.actionfile fetch`, then `python3 -m tests`. They check that the action exists and that its first and last frames match the posture.
 4. Try it with `do --simulate`, then on the dog.
 
-Later ideas: short self-ending walks, a wake word, and a language model for free-form requests.
+Later ideas: short self-ending walks and a wake word. [`agent/`](../agent/README.md) lets Claude turn free-form requests into these commands, on the simulated dog only.
