@@ -1,5 +1,6 @@
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -226,3 +227,30 @@ class Outline(unittest.TestCase):
             frame[560:, :700] *= 0.6 if i % 2 else 0.55  # a shadow on the mat, next to the dog
             answers.append(motion.update(i / 15, self.finder.find(np.clip(frame, 0, 255).astype(np.uint8))))
         self.assertNotIn(True, answers)
+
+
+class LiveEyes(unittest.TestCase):
+    def test_sees_the_pose_and_says_when_the_camera_stops(self):
+        import tempfile
+        from vision.eyes import Eyes
+
+        class Pretend:
+            size, left = SIZE, 25
+
+            def next(self, after=0, timeout=10):
+                time.sleep(0.03)
+                self.left -= 1
+                return (time.monotonic(), room()) if self.left > 0 else None
+
+            def close(self):
+                pass
+        with tempfile.TemporaryDirectory() as folder:
+            eyes = Eyes(room(dog=False, grain=0), folder + "/x", Pretend(), warm_up=0)
+            seen = set()
+            for _ in range(400):
+                seen.add(eyes.look()[0])
+                if eyes.look()[2] == "the camera stopped":
+                    break
+                time.sleep(0.01)
+            eyes.close()
+        self.assertEqual((seen, eyes.look()[2]), ({UNSURE, LYING}, "the camera stopped"))

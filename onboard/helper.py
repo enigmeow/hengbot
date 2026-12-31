@@ -1,0 +1,190 @@
+"""Runs ON THE DOG: does the moves and every check beside the dog's own API.
+
+    python3 -m onboard.helper --serve PATH    wait at a private socket, as the boot service does
+    python3 -m onboard.helper                 one session over its own input and output
+
+Messages are one JSON object a line. It opens no network port: the Mac reaches the socket through
+an SSH login (onboard/bridge.py). With nobody connected it asks the robot nothing and moves nothing,
+and each connection has to take over the dog again. Standard library only, Python 3.10.
+
+In:  {"beat": n, "at": t}   several times a second, t from the sender's clock
+     {"id": n, "at": t, "do": "prepare"}   {"id": n, "at": t, "do": "run", "command": name, "expected": posture}
+     {"stop": true}         always obeyed, however late
+Out: {"state": {...}}   {"log": text}   {"id": n, "status": ..., "reason": ..., "completed": [...]}
+"""
+import argparse
+import json
+import os
+import queue
+import socket
+import sys
+import threading
+import time
+
+from sirius.commands import COMMANDS
+from sirius.controller import DONE, FAILED, REFUSED, Controller, Result
+from sirius.poses import identify
+from sirius.robot import Robot, RobotError
+
+QUIET = 1.0  # seconds without a fresh beat before new moves are refused
+SILENT = 10.0  # seconds without any message before a dead connection is dropped
+LATE = 1.0  # commands that took this much longer than usual to arrive are refused
+BY_NAME = {c.name: c for c in COMMANDS}
+
+
+class Helper:
+    def __init__(self, robot, source, sink, **timing):
+        self.robot, self.source, self.sink = robot, source, sink
+        self.out, self.jobs = queue.Queue(200), queue.Queue()
+        self.finished = 0  # moves done, so the Mac can tell a new pose from an old one
+        self.fastest, self.fresh_at, self.beat, self.ended = None, None, None, threading.Event()
+        self.controller = Controller(robot, log=lambda text: self.send({"log": text.strip()}), permit=self.link_problem, **timing)
+
+    def send(self, message, optional=False):
+        """Never waits for the network. A full queue means nobody is listening."""
+        if optional and self.out.qsize() > 5:
+            return
+        try:
+            self.out.put_nowait(message)
+        except queue.Full:
+            pass
+
+    def link_problem(self):
+        """Why no new move may start, or None. Asked just before every single move."""
+        if self.ended.is_set():
+            return "The connection to the Mac has ended"
+        if self.fresh_at is None or time.monotonic() - self.fresh_at > QUIET:
+            return "The Mac has gone quiet"
+        return None
+
+    def lateness(self, sent_at):
+        """How much longer than the fastest message so far this one took. Needs no matching clocks."""
+        took = time.monotonic() - sent_at
+        self.fastest = took if self.fastest is None else min(self.fastest, took)
+        return took - self.fastest
+
+    def _write(self):
+        while (message := self.out.get()) is not None:
+            try:
+                self.sink.write(json.dumps(message) + "\n")
+                self.sink.flush()
+            except (OSError, ValueError):
+                self.ended.set()
+                return
+
+    def _watch(self):
+        battery, asked = None, 0
+        while not self.ended.wait(0.2):
+            state = {"beat": self.beat, "finished": self.finished}  # before reading the pose
+            try:
+                pose = self.robot.pose()
+                state |= {"pose": pose, "named": identify(pose), "playing": self.robot.playing(), "upright": self.robot.upright()}
+                if time.monotonic() - asked > 5:
+                    battery, asked = {"charge": self.robot.battery()[0], "hottest": max(self.robot.temperatures().values())}, time.monotonic()
+                state |= battery or {}
+            except (RobotError, KeyError, TypeError, ValueError) as exc:
+                state["error"] = str(exc)
+            self.send({"state": state}, optional=True)
+
+    def _work(self):
+        while (job := self.jobs.get()) is not None:
+            message, epoch = job
+            try:
+                result = self._do(message, epoch)
+            except (RobotError, KeyError, TypeError) as exc:
+                result = Result(FAILED, str(exc))
+            self.finished += 1
+            self.send({"id": message.get("id"), "status": result.status, "reason": result.reason,
+                       "completed": list(result.completed), "finished": self.finished})
+
+    def _do(self, message, epoch):
+        if problem := self.link_problem():
+            return Result(REFUSED, problem)
+        if message.get("do") == "prepare":
+            return Result(DONE) if self.controller.prepare() else Result(REFUSED, "I could not take over the dog")
+        command = BY_NAME.get(message.get("command"))
+        if message.get("do") != "run" or command is None or not message.get("expected"):
+            return Result(REFUSED, "I don't know that request")
+        return self.controller.run([command], epoch, message["expected"])
+
+    def _hear(self, message):
+        if message.get("stop"):
+            self.jobs_cleared()
+            threading.Thread(target=self.controller.stop, daemon=True).start()
+            return
+        late = self.lateness(message["at"])
+        if "beat" in message:
+            self.beat = message["beat"]
+            if late < LATE:
+                self.fresh_at = time.monotonic()
+        elif late > LATE:
+            self.send({"id": message.get("id"), "status": REFUSED, "reason": f"That arrived {late:.1f} s late", "completed": []})
+        else:
+            self.jobs.put((message, self.controller.epoch))
+
+    def jobs_cleared(self):
+        while True:
+            try:
+                message, _ = self.jobs.get_nowait()
+            except queue.Empty:
+                return
+            self.send({"id": message.get("id"), "status": REFUSED, "reason": "There was a stop", "completed": []})
+
+    def run(self):
+        writer, worker = threading.Thread(target=self._write, daemon=True), threading.Thread(target=self._work, daemon=True)
+        watcher = threading.Thread(target=self._watch, daemon=True)
+        for thread in (writer, worker, watcher):
+            thread.start()
+        self.send({"log": "helper ready"})
+        try:
+            for line in self.source:
+                try:
+                    self._hear(json.loads(line))
+                except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                    self.send({"log": f"ignored a bad line: {exc!r}"})
+        except OSError:  # dropped, or silent for too long
+            pass
+        # The Mac is gone. A move already playing is short and safer to finish; nothing new starts.
+        self.ended.set()
+        self.jobs_cleared()
+        self.jobs.put(None)
+        worker.join(100)
+        self.out.put(None) if not self.out.full() else None
+        writer.join(2)
+
+
+def serve(path, port, sessions=None):
+    """One connection at a time, for ever. Only this user and root can open the socket."""
+    if os.path.exists(path):
+        os.unlink(path)
+    with socket.socket(socket.AF_UNIX) as server:
+        old = os.umask(0o177)
+        try:
+            server.bind(path)
+        finally:
+            os.umask(old)
+        server.listen(1)
+        print("waiting for the Mac", flush=True)
+        while sessions is None or sessions > 0:
+            connection, _ = server.accept()
+            print("connected", flush=True)
+            with connection:
+                connection.settimeout(SILENT)
+                Helper(Robot("127.0.0.1", port), connection.makefile("r"), connection.makefile("w")).run()
+            print("disconnected", flush=True)
+            sessions = sessions and sessions - 1
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serve", metavar="PATH")
+    parser.add_argument("--port", type=int, default=8088)
+    args = parser.parse_args()
+    if args.serve:
+        serve(args.serve, args.port)
+    else:
+        Helper(Robot("127.0.0.1", args.port), sys.stdin, sys.stdout).run()
+
+
+if __name__ == "__main__":
+    main()

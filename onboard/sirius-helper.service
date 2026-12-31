@@ -1,0 +1,24 @@
+# Installed on the dog as /etc/systemd/system/sirius-helper.service. See docs/onboard.md.
+[Unit]
+Description=Sirius helper: waits for the Mac, moves nothing by itself
+After=network.target ros2_launch.service
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+WorkingDirectory=/opt/hengbot
+ExecStart=/usr/bin/python3 -B -m onboard.helper --serve /run/sirius-helper/helper.sock
+Restart=always
+RestartSec=3
+DynamicUser=yes
+RuntimeDirectory=sirius-helper
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=150M
+
+[Install]
+WantedBy=multi-user.target

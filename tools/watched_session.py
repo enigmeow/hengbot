@@ -1,0 +1,79 @@
+"""Run commands on the real dog, one at a time, while the camera has to agree with it.
+
+    .venv/bin/python tools/watched_session.py "lie down" stand
+
+The dog must be on the floor, standing, unplugged, and with a person within reach. MOVES THE DOG.
+"""
+import json
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import cv2
+
+from sirius.commands import STOP, parse
+from sirius.controller import DONE, Controller
+from sirius.poses import identify
+from sirius.robot import Robot, RobotError
+from sirius.watched import Watched
+from vision.__main__ import EMPTY, FOLDER
+from vision.eyes import Eyes
+
+
+def main():
+    wanted = []
+    for words in sys.argv[1:]:
+        commands, note = parse(words)
+        if commands == STOP or len(commands) != 1:
+            sys.exit(f"one command each: {words!r} {note or ''}")
+        wanted += commands
+    if not wanted:
+        sys.exit(__doc__)
+    stem = FOLDER / time.strftime("watched_%Y%m%d_%H%M%S")
+    began, events = time.monotonic(), open(f"{stem}_events.jsonl", "w")
+
+    def say(text):
+        print(f"{time.monotonic() - began:6.2f}s {text}", flush=True)
+        events.write(json.dumps({"wall": round(time.time(), 3), "event": text.strip()}) + "\n")
+
+    robot, watcher, done = Robot(), Robot(), threading.Event()
+
+    def readings():
+        with open(f"{stem}_dog.jsonl", "w") as log:
+            while not done.wait(0.08):
+                try:
+                    pose = watcher.pose()
+                    log.write(json.dumps({"wall": round(time.time(), 3), "named": identify(pose), "playing": watcher.playing(), "pose": pose}) + "\n")
+                except (RobotError, KeyError, TypeError) as exc:
+                    log.write(json.dumps({"wall": round(time.time(), 3), "error": str(exc)}) + "\n")
+
+    eyes, dog = Eyes(cv2.imread(str(EMPTY)), stem), Controller(robot, log=say)
+    reader, status = threading.Thread(target=readings), 1
+    reader.start()
+    try:
+        charge, _ = robot.battery()
+        say(f"battery {charge:.0%}, hottest leg {max(robot.temperatures().values())} °C")
+        if dog.prepare():
+            session = Watched(dog, eyes.look, say)
+            results = [session.run(command) for command in wanted]
+            status = any(r.status != DONE for r in results)
+        time.sleep(1.5)
+        say(f"end: the dog says {identify(robot.pose())}, the camera says {eyes.look()[0]}")
+    except BaseException as exc:
+        say(f"{type(exc).__name__}: {exc}")
+        if dog.took_over:
+            dog.stop()
+        raise
+    finally:
+        done.set()
+        reader.join()
+        eyes.close()
+        events.close()
+        print(f"{stem}.*")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

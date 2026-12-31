@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from .commands import plan
 from .poses import STAND, identify, matches, moved
-from .robot import RobotError
+from .robot import RobotError, Unreachable
 
 DEFAULT_TORQUE = 1500  # used only when the robot lists none
 MAX_MISSED = 3  # failed status checks in a row before giving up; Wi-Fi drops the odd one
@@ -48,7 +48,9 @@ class _Job:
 
 
 class Controller:
-    def __init__(self, robot, log=print, poll=0.1, start_grace=2.0, max_action=90, settle=0.7, takeover=2.0):
+    def __init__(self, robot, log=print, poll=0.1, start_grace=2.0, max_action=90, settle=0.7, takeover=2.0, permit=None):
+        """permit() is asked just before every move, and returns a reason to refuse it, or None."""
+        self.permit = permit or (lambda: None)
         self.robot, self.log = robot, log
         self.poll, self.start_grace, self.max_action, self.settle = poll, start_grace, max_action, settle
         self.base, self.torques = "", {}
@@ -94,10 +96,18 @@ class Controller:
         The pose matters because the robot does not report its own actions as playing.
         """
         quiet = self.settle if quiet is None else quiet
-        deadline, since, still = time.monotonic() + timeout, None, None
+        deadline, since, still, missed = time.monotonic() + timeout, None, None, 0
         while time.monotonic() < deadline and not (cancel and cancel.is_set()):
             now = time.monotonic()
-            playing, pose = self.robot.playing(), self.robot.pose()
+            try:
+                playing, pose = self.robot.playing(), self.robot.pose()
+                missed = 0
+            except Unreachable:  # its Wi-Fi can go quiet for about 4 s
+                missed, still = missed + 1, None  # it may have moved unseen, so start again
+                if missed >= MAX_MISSED:
+                    raise
+                deadline = max(deadline, time.monotonic() + quiet + 2)
+                continue
             if playing or still is None or moved(still, pose):
                 since, still = now, pose
             elif now - since >= quiet:
@@ -254,6 +264,8 @@ class Controller:
             raise Refused("The dog is not upright")
         if not matches(self.robot.pose(), before):
             raise Refused(f"Refused {name}: it starts from the {before} pose and the dog is not in it")
+        if problem := self.permit():
+            raise Refused(problem)
         if cancel.is_set():
             return False
         self.robot.play(f"{self.base}/{name}", self.torques[name] or DEFAULT_TORQUE)
