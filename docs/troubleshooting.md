@@ -4,7 +4,11 @@
 |---|---|---|
 | All requests time out | VPN has the route (seen here), robot asleep, or a new address | See [connect.md](connect.md) |
 | Pings work but it ignores commands after power-on | Face screen still locked (owner-reported) | Swipe up on the face screen |
-| Command succeeds, nothing moves | Autonomy overriding, or the reply only means "accepted" | Pause behaviour, then check physically |
+| Command succeeds, nothing moves | Autonomy overriding, or the reply only means "accepted" (seen here) | Pause behaviour, then check physically and in the dog's own log |
+| "The dog is not standing, so I won't take over" | It is stretching, or lying or sitting from an earlier session (seen here) | Wait; if it is lying or sitting, switch it off and on |
+| "The Mac has gone quiet" | The link was silent for a few seconds (seen here) | Try again. Nothing was started |
+| Camera keeps saying "unsure" | Background moved since the empty-mat picture (seen here) | Empty the mat, `python -m vision background` |
+| `ValueError: I/O operation on closed file` as a session ends | paramiko cleaning up on Python 3.15 (seen here) | Harmless, after everything has finished |
 | Marches in place | Speed too low | Try 0.25 to 0.45 |
 | Will not walk | `desktop` mode | Set `ground` |
 | Slips or falls when walking | Slippery floor (seen here) | Mat or low-pile rug; try `slow` or `precision` gait |

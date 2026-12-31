@@ -121,7 +121,7 @@ With a white blanket behind the mat and a picture of the empty mat, tested on on
 | Standing | 3931 | 3729 | 202 | 0 |
 | Sitting | 641 | 641 | 0 | 0 |
 
-**These numbers flatter it.** The limits were chosen from the same videos: one dog, one camera spot, one session and only one sit. A new recording made afterwards, one real "sit then stand", was named correctly: standing, sitting, standing. It still needs a live run. Stretching, falling and lying on its side come out as unsure at best; none of them has been checked properly.
+**These numbers flatter it.** The limits were chosen from the same videos: one dog, one camera spot, one session and only one sit. A new recording made afterwards, one real "sit then stand", was named correctly: standing, sitting, standing. Since then it has also run live, and checks every move of `tools/watched_session.py` (see [gotchas.md](gotchas.md)). Stretching, falling and lying on its side come out as unsure at best; none of them has been checked properly.
 
 Also changed:
 

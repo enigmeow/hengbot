@@ -162,8 +162,9 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 
 ## Next steps
 
-1. Record the dog standing, sitting and lying, so the camera program can name poses.
-2. With the dog charged to at least 80% and unplugged, retest one typed command at a time, before using `talk` again. "Look left" works; next, one at a time, are moves that start and end standing, then sit and lie down.
-3. React to something, such as turning the head toward a detected face.
-4. After 2027-01-02, recheck the vendor portal for the Core API reference, pose units and update guidance.
-5. Ask Hengbot support for a recovery kit that matches 2.4.5.
+1. Find the cause of the 4 to 5 s silences. First idea: turn off the dog's Wi-Fi power saving until its next restart and measure.
+2. Repeat the four-move session and the walk on other days: each has worked only once or twice.
+3. Check fall detection, by camera and by the dog's tilt sensor. It has never seen a real fall.
+4. Connect voice (`sirius talk`) to the helper instead of the API over Wi-Fi.
+5. After 2027-01-02, recheck the vendor portal for the Core API reference, pose units and update guidance.
+6. Ask Hengbot support for a recovery kit that matches 2.4.5.
