@@ -7,8 +7,9 @@ StartLimitBurst=10
 
 [Service]
 WorkingDirectory=/opt/hengbot
-Environment=RMW_IMPLEMENTATION=rmw_cyclonedds_cpp ROS_LOG_DIR=/run/sirius-joints HOME=/run/sirius-joints
-ExecStart=/bin/bash -c '. /opt/ros/humble/setup.bash && exec python3 -B -m onboard.joints /run/sirius-joints/now.json /run/sirius-joints/wish'
+# The channel of the vendor's programs, and only inside the dog.
+Environment=ROS_DOMAIN_ID=71 CYCLONEDDS_URI=file:///opt/hengbot/onboard/joints-dds.xml RMW_IMPLEMENTATION=rmw_cyclonedds_cpp ROS_LOG_DIR=/run/sirius-joints HOME=/run/sirius-joints
+ExecStart=/bin/bash -c '. /opt/ros/humble/setup.bash && export ROS_LOCALHOST_ONLY=1 && exec python3 -B -m onboard.joints /run/sirius-joints/now.json /run/sirius-joints/wish'
 Restart=always
 RestartSec=10
 SyslogLevel=warning

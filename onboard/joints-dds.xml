@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- How onboard/joints.py reaches the dog's ROS programs: only inside the dog, and among more of them than the
+     default allows for. The vendor's own file is not readable for a service without rights. -->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General><AllowMulticast>false</AllowMulticast></General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>200</MaxAutoParticipantIndex>
+      <Peers><Peer address="localhost"/></Peers>
+    </Discovery>
+    <Tracing><Verbosity>warning</Verbosity><OutputFile>stderr</OutputFile></Tracing>
+  </Domain>
+</CycloneDDS>

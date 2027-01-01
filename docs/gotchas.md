@@ -10,6 +10,7 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 - **After we take over, its own behaviour stays paused.** It will not lie down by itself on low battery. Say so to the user whenever a session ends.
 - **It moves by itself at other times:** it stands up after a boot, stretches and bows. Wait until it stands still before taking over. `/action/status` does not show these moves.
 - **Never write to `/device_modbus/*` topics or services, or to servo registers.** Motor torque is in the same buffer, and there may be no way to read back or undo it.
+- **The dog's ROS programs use channel 71 (`ROS_DOMAIN_ID`), only inside the dog, and settings in `/root/cyclonedds.xml`.** An SSH login as root gets all that by itself, a service does not. Without it a program starts and hears nothing. See `onboard/joints-dds.xml`.
 - **systemd hides the folder of a service with `DynamicUser` and `RuntimeDirectoryPreserve` from all others** (`/run/private`). A file there cannot signal another service. A container without systemd does not show this.
 - **Measured joints at rest do not change at all**, for 44 s in one recording. Judge whether they are fresh by the whole block of 85 numbers.
 - **`data_age_ms` of the distance sensor is the age of the message, not of the picture.** A stuck sensor looks fresh. Compare pictures: real ones never repeat exactly.
