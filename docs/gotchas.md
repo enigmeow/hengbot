@@ -23,8 +23,9 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 
 ## Connection
 
-- **The link goes silent for 2 to 10 s, several times a minute when there is little traffic.** One cause is proven: the vendor's `network_config_node` keeps running `nmcli dev wifi`, which makes the radio scan about every 35 s, and every scan seen came with a silence. Pausing that program stopped the regular scans, but not all silences. The rest is not explained; Bluetooth searches on the same chip are the best candidate. Busy traffic hides most of it, so test with one ping every 5 s. Do anything time-critical on the dog, through the helper ([onboard.md](onboard.md)).
-- Did not help: tying the dog to its strongest access point, and stopping the hotspot. Stopping `hostapd` also ends the vendor node's log until a restart. `hciconfig hci0 down` lasts only about 40 s: the vendor's software brings Bluetooth back.
+- **The link goes silent for 2 to 12 s, several times a minute when there is little traffic.** Two vendor programs cause nearly all of it by keeping the one radio chip busy: `network_config_node` runs `nmcli dev wifi` in a loop, which makes both Wi-Fi interfaces scan about every 30 to 35 s, and `bluetooth_controller_node` searches for a controller without end. With both paused and Bluetooth off, silences fell from 3.5 to 0.4 a minute and came back afterwards (one 5-minute run). Pausing only the first was not enough. Nothing lasting is installed for this yet. Busy traffic hides most silences, so test with one ping every 5 s. Do anything time-critical on the dog, through the helper ([onboard.md](onboard.md)).
+- **Wi-Fi power saving switches itself back on,** probably at a reconnect: NetworkManager's `default-wifi-powersave-on.conf` asks for it.
+- Did not help: tying the dog to its strongest access point, and stopping the hotspot. Stopping `hostapd` also ends the vendor node's log until a restart. `hciconfig hci0 down` alone lasts only about 40 s: the vendor's software brings Bluetooth back. It stays down while `bluetooth_controller_node` is paused.
 - During a session ask only the helper, not the API over Wi-Fi.
 - Each SSH login takes 4 to 9 s because it loads the ROS setup. Log in once and keep it open.
 - A VPN can take over the route. See [connect.md](connect.md).

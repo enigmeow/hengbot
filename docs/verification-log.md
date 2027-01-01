@@ -176,7 +176,22 @@ Measured on the dog by the Claude session there, one ping to the router every 2 
 - The scans every 35 s stopped with the pause and came back as soon as it ended, so that program causes them. The silences did not stop.
 - Six of the 11 silences in the pause had no scan or reconnection; all six fell almost wholly in Bluetooth searches, which run 64% of the time. That could still be chance (about 1 in 15).
 - The Mac's pings to the router were never lost, so the fault is between the router and the dog.
-- Next: the same pause with Bluetooth searches really off, after removing the access point tie.
+
+### Both programs paused and Bluetooth off
+
+Access point tie removed first. `network_config_node` and `bluetooth_controller_node` stopped with SIGSTOP and `hci0` down for 5 minutes, resumed by a timer on the dog. The first 30 s after each switch are left out.
+
+| | Before, 4.3 min | Paused, 4.5 min | After, 11.1 min |
+|---|---|---|---|
+| Silences a minute | 3.5 | 0.4 | 3.4 |
+| Share of time silent | 33% | 3% | 24% |
+| wlan0 scans | 7 | 0 | 19 |
+| Mac's pings missed or over 1 s late | 21 of 48 | 0 of 59 | 16 of 59 |
+
+- The two silences left in the pause each ended at a scan on `wlan1`, the hotspot's interface.
+- `hci0` stayed down for the whole pause, and both programs ran normally afterwards.
+- Not known: how much Bluetooth causes alone. One run only; repeat it in the next real session, unplugged and moving.
+- Wi-Fi power saving was found on again, at an unknown time, so runs from different hours do not compare strictly.
 
 ## Open questions
 
