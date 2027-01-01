@@ -126,12 +126,11 @@ class Robot:
         raise RobotError("sensor/imu: the tilt is not a number")
 
     def distances(self, timeout=None):
-        """Its 4x4 distance sensor: 4 rows of 4 in mm, None where it has no valid reading, 2047 for nothing in range."""
+        """Its 4x4 distance sensor, and how old that picture is in ms: 4 rows of 4 in mm, None where it has no valid
+        reading, 2047 for nothing in range."""
         robot = Robot(self.host, self.port, self.interface, timeout) if timeout else self
         data = robot._call("GET", "sensor/tof")
-        if not data["data_age_ms"] < 500:
-            raise RobotError("sensor/tof: this picture is old")
-        return [[cell["distance_mm"] if cell["valid"] else None for cell in row] for row in data["distances_2d"]]
+        return [[cell["distance_mm"] if cell["valid"] else None for cell in row] for row in data["distances_2d"]], data["data_age_ms"]
 
     def imu(self):
         return self._call("GET", "sensor/imu")

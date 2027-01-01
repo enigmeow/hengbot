@@ -22,6 +22,9 @@ class FakeRobot:
         self.walking_to, self.pace = None, 300  # mm a second
         self.heading = 0.0  # degrees, left is positive
         self.distances, self.distance_age = None, 1  # to answer with exactly these, and how old they are in ms
+        self.picture, self.pictured = None, 0  # its sensor takes a new picture only every 70 ms
+        self.narrow = False  # the thing in front fills one column only
+        self.coast = 0.1  # seconds it still moves after gait/stop. A guess, never measured
         self.cancel_seconds = 0  # the real robot can take 2 to 3 seconds to stop
         self.sway = 0  # moves on its own by this much while its status says idle, until paused
         self.sways_when_paused = False
@@ -80,7 +83,7 @@ class FakeRobot:
             "motor/mode": {"current_mode": self.motor_mode},
             "action/status": {"is_playing": time.monotonic() < self.playing_until, "file_path": self.file},
             "sensor/imu": self._imu(),
-            "sensor/tof": {"distances_2d": self.distances or self._distances(), "data_age_ms": self.distance_age},
+            "sensor/tof": self._tof(),
             "transform/status": self._transform(),
             "action/list": json.loads(ACTIONS.read_text())["data"],
         }.get(path)
@@ -102,7 +105,7 @@ class FakeRobot:
                     self.walking_since = self.walking_since or time.monotonic()
             elif path == "gait/stop":
                 if self.walking_since:
-                    self.ahead = self._ahead()
+                    self.ahead = self._ahead(self.coast)
                     self.walked.append(time.monotonic() - self.walking_since)
                 self.walking_since = None
             elif path == "action/stop":
@@ -140,16 +143,24 @@ class FakeRobot:
             feet[side] = {axis: pose[f"{leg} {axis}"] for axis in "xyz"}
         return {"body": {k[5:]: v for k, v in pose.items() if k.startswith("body ")}, "head": {}, "foot_points": feet}
 
-    def _ahead(self):
+    def _ahead(self, more=0):
         """Where the thing in front is by now."""
-        walked = max(0, time.monotonic() - self.walking_since - self.walk_delay) if self.walking_since else 0
+        walked = max(0, time.monotonic() - self.walking_since - self.walk_delay + more) if self.walking_since else 0
         return self.ahead - self.pace * walked * (1 if self.walking_to == "forward" else -1) if self.ahead < 2047 else 2047
 
     def _distances(self):
         """As the real one did with a box: a thing in front fills every row, also where the floor was."""
         ahead = max(11, min(2047, round(self._ahead())))
-        return [[{"distance_mm": ahead if ahead < 2047 or row < 3 or column in (0, 3) else self.floor, "valid": True}
+        jump = round(25 * math.sin(time.monotonic() * 9)) if self.walking_since and self.floor < 2047 else 0
+        background = [[2047] * 4] * 3 + [[2047, self.floor + jump, self.floor + jump, 2047]]
+        return [[{"distance_mm": ahead if ahead < 2047 and (column == 1 or not self.narrow) else background[row][column], "valid": True}
                  for column in range(4)] for row in range(4)]
+
+    def _tof(self):
+        now = time.monotonic()
+        if now - self.pictured > 0.07:
+            self.picture, self.pictured = self._distances(), now
+        return {"distances_2d": self.distances or self.picture, "data_age_ms": self.distance_age + (now - self.pictured) * 1000}
 
     def _imu(self):
         pitch = self.pose()["body pitch"] + self.lean()

@@ -9,6 +9,7 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 - **A new session cannot take over a dog that is lying or sitting.** The program refuses, on purpose. Do "lie down" and "stand" in one session, or switch the dog off and on so that it stands up.
 - **After we take over, its own behaviour stays paused.** It will not lie down by itself on low battery. Say so to the user whenever a session ends.
 - **It moves by itself at other times:** it stands up after a boot, stretches and bows. Wait until it stands still before taking over. `/action/status` does not show these moves.
+- **Never write to `/device_modbus/*` topics or services, or to servo registers.** Motor torque is in the same buffer, and there may be no way to read back or undo it.
 - **The distance sensor says `valid` for 2047, which means nothing in range.** Its lower two rows see the floor and jump while the dog sways. A bigger thing in front hides the floor in them.
 - **A walk back of 0.8 s can go about 25 cm** and leave the dog turned, so that the camera check says "unsure". Push it straight by hand, holding the body.
 - **Standing up from a sit is a forward leap,** about 0.14 of the camera picture's width. Repeating it walks the dog off the mat.

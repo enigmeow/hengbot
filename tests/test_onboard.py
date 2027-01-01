@@ -188,6 +188,15 @@ class OnboardTest(unittest.TestCase):
         self.assertEqual((self.mac.state()["distances"], len(asked)), (None, 1))
         self.assertEqual((self.mac.prepare().status, self.sit().status), (DONE, DONE))
 
+    def test_an_old_picture_is_reported_as_old_and_asked_again(self):
+        self.fake.distance_age = 5000
+        time.sleep(0.6)
+        self.assertGreater(self.mac.state()["distances_age"], 4999)
+        self.fake.distance_age = 1
+        time.sleep(0.6)
+        self.assertLess(self.mac.state()["distances_age"], 500)
+        self.assertIsNotNone(self.mac.state()["distances"])
+
     def test_a_slow_distance_sensor_delays_nothing_and_is_not_asked_again(self):
         asked = []
         self.fake.fault = lambda path: path == "sensor/tof" and (asked.append(path) or time.sleep(1.5))

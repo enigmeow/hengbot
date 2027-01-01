@@ -366,8 +366,9 @@ class WalkingForward(ControllerTest):
         self.assertGreater(self.fake.ahead, CLEAR - 120)
 
     def test_losing_sight_of_the_floor_ends_it(self):
+        """Too late for an edge: it sees the floor only just ahead of its feet. So this is no protection from falling."""
         self.once_walking(lambda: setattr(self.fake, "floor", 2047))
-        self.stopped_early("no floor", 1)
+        self.stopped_early("no floor", 0.85)
 
     def test_one_picture_without_floor_does_not_end_it(self):
         """Seen on the real dog while it walked and swayed."""
@@ -380,7 +381,64 @@ class WalkingForward(ControllerTest):
 
     def test_a_sensor_that_hangs_ends_it_quickly(self):
         self.once_walking(lambda: setattr(self.fake, "fault", lambda path: path == "sensor/tof" and (time.sleep(3) or "drop")))
-        self.stopped_early("distance sensor", 1)
+        self.stopped_early("distance sensor", 0.7)
+
+    def test_a_picture_that_stops_changing_ends_it(self):
+        """It still answers, and says how old its picture is."""
+        def freeze():
+            began, age = time.monotonic(), self.fake.distance_age
+            picture = self.fake._distances()
+            self.fake._tof = lambda: {"distances_2d": picture, "data_age_ms": age + (time.monotonic() - began) * 1000}
+        self.once_walking(freeze)
+        self.stopped_early("old", 0.7)
+
+    def test_refuses_a_picture_older_than_a_step_allows(self):
+        self.fake.distance_age = 300
+        self.refused("old")
+
+    def test_a_late_start_of_the_legs_does_not_make_it_longer(self):
+        """Time from the first command counts too, not only from when the legs are seen to move."""
+        self.fake.walk_delay = 0.7
+        self.assertEqual(self.walk(0.5).status, DONE)
+        self.assertLess(sum(self.fake.walked), 1.25)
+
+    def test_slow_answers_about_its_pose_do_not_make_it_longer(self):
+        slow = self.fake.get
+
+        def get(path):
+            if path == "transform/status" and self.fake.walking_since:
+                time.sleep(0.8)
+            return slow(path)
+        self.fake.get = get
+        self.walk(0.5)
+        self.assertLess(sum(self.fake.walked), 2)
+        self.assertLess(len(self.moves()), 3)  # without new commands the real dog stops by itself
+
+    def test_a_narrow_thing_counts(self):
+        self.fake.ahead, self.fake.narrow = CLEAR - 10, True
+        self.refused("in front")
+
+    def once_reading(self, mm, seconds):
+        def stray():
+            picture = self.fake._distances()
+            picture[1][2] = {"distance_mm": mm, "valid": True}
+            self.fake.distances = picture
+            time.sleep(seconds)
+            self.fake.distances = None
+        self.once_walking(stray)
+
+    def test_one_stray_reading_just_under_the_limit_does_not_end_it(self):
+        """Seen on the real dog: a single cell, in a single picture."""
+        self.once_reading(400, 0.05)
+        self.assertEqual(self.walk(0.8).status, DONE)
+
+    def test_a_reading_just_under_the_limit_that_stays_ends_it(self):
+        self.once_reading(400, 2)
+        self.stopped_early("in front", 0.7)
+
+    def test_one_reading_far_under_the_limit_ends_it(self):
+        self.once_reading(250, 0.09)
+        self.stopped_early("in front", 0.6)
 
     def test_the_reset_move_comes_first_and_the_way_is_checked_again(self):
         self.fake.motor_mode = 0

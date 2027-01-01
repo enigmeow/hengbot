@@ -55,7 +55,7 @@ class Helper:
         """left: a file to remember in how a session left the dog."""
         self.left, self.behaviour = left and Path(left), behaviour
         self.going_on = None  # the note we went on from, until the first move
-        self.distances = None
+        self.distances = None, None  # and their age in ms
         self.robot, self.source, self.sink = robot, source, sink
         self.out, self.jobs = queue.Queue(200), queue.Queue()
         self.finished = 0  # moves done, so the Mac can tell a new pose from an old one
@@ -97,7 +97,7 @@ class Helper:
     def _watch(self):
         battery, asked = None, 0
         while not self.ended.wait(0.2):
-            state = {"beat": self.beat, "finished": self.finished, "distances": self.distances}  # before reading the pose
+            state = {"beat": self.beat, "finished": self.finished, **dict(zip(("distances", "distances_age"), self.distances))}  # before reading the pose
             try:
                 pose = self.robot.pose()
                 gravity, heading = self.robot.attitude()
@@ -120,7 +120,7 @@ class Helper:
                 self.distances = self.robot.distances()
             except (RobotError, KeyError, TypeError, ValueError):
                 break
-        self.distances = None  # not asked again in this session
+        self.distances = None, None  # not asked again in this session
 
     def _work(self):
         while (job := self.jobs.get()) is not None:

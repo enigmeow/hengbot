@@ -29,7 +29,7 @@ Researched 2027-01-01. A plan, nothing built yet. What exists today: [vision-pla
 - **The pose the dog reports is the one it was told to take, not a measurement.** 222 readings in one sit were identical. It cannot show that the dog slipped, was lifted or was turned.
 - **The tilt sensor does measure the body.** In the one session with a stretch it read a lean of about 30 degrees when 29 were commanded (opposite sign). Sitting is commanded at 35 degrees. Lying and standing are both level, so tilt cannot tell those two apart.
 - The 4x4 distance sensor answers in about 5 ms, 31 ms at worst (30 requests on the dog). Standing, its lowest row sees the floor 200 to 236 mm away. When standing, its last rows gave the shortest distances, probably the floor. If so, they follow the body's height and could tell standing from lying.
-- The vendor says the motors have position encoders. Neither REST nor any ROS topic offers the values.
+- The vendor says the motors have position encoders. REST does not offer the values, and we saw no topic named for them. An owner found them unlabelled in `/device_modbus/read_buffer_view`, see [motors-and-simulation.md](motors-and-simulation.md). To be checked on ours.
 - `vision/markers.py` finds printed markers and measures height and tilt. Tested on drawn scenes only, and only for side views with the head left: it is flat 2D arithmetic.
 - Today's check names a pose only side-on, head left, at one distance. It cannot label other views.
 
@@ -73,13 +73,13 @@ At 1280x720 half an inch is not usable at the back of the mat (28 % straight on 
 - **A.** Measure the distance sensor: direction, delay, black mat, shiny floor, glass, something cat-sized, the edge of a step. The first part comes with stage 1.
   *Begun 2027-01-01: a large box was seen in every reading from 12 to 2 inches, and answers take about 5 ms. The other things are still to do.*
 - **B.** A stop on the dog itself from that sensor. It must work without Mac and Wi-Fi: the link has gone silent for 2 to 12 s. Before any other driving. It has to subtract the floor it normally sees. It can be tested standing, with an object moved by hand. It presumably looks forwards, so walking backwards stays unguarded.
-  *Written 2027-01-01, pretend dog only: before and during a walk forwards, `sirius/controller.py` refuses or ends it if something is nearer than 450 mm in the upper two rows or 120 mm in the lower two, if it sees no floor, or if the sensor is slow, old or silent. It runs on the dog, in the helper. Edges, dark and shiny things are untested.*
+  *Written 2027-01-01, pretend dog only: before and during a walk forwards, `sirius/controller.py` refuses or ends it if something is nearer than 450 mm in the upper two rows (350 to 450 must last 0.1 s) or 100 mm in the lower two, if it sees no floor, or if the sensor is silent or its picture older than 200 ms. It runs on the dog, in the helper. Dark and shiny things are untested. **It is no protection from an edge:** it sees the floor only just ahead of the feet, so that check is only good for not starting there.*
 - **C.** Walking forwards on the mat. *Written, pretend dog only: `forward` in `tools/watched_session.py`, one step of 0.5 s.* First on the real dog: how far does one step go, and how long does it take to stop?
 - **D.** Only watching: free floor drawn over the dog's video from a depth model. Likely weak spot: a shiny floor seen from about 15 cm up.
 - **E.** Stop, look, one short step, stop, look again.
 - **F.** Keep it on course (the user's idea: it turns a little while it walks). Pick a target in the dog's own picture, take one step, stand still, find the target again, and turn by the difference before the next step. Two sources:
   - *How much did it turn?* Its own sense of direction. It held within 0.1 degrees over a session at rest, with one odd reading of 3 degrees. The helper reports it as `heading`, so every walk will show the drift per step.
-  - *Where is the target?* Its camera, because a heading says nothing about a step to the side. To be tried first on the films we have.
+  - *Where is the target?* Its camera, because a heading says nothing about a step to the side. Tried on one saved film: between two looks from the same posture the target was found again (about 120 agreeing points, same result there and back). After sitting or lying down it mostly was not, because something close hid it, and the check said so each time. On made-up turns of 2 to 30 degrees it was off by 1.8 degrees at most, assuming a 70 degree wide view. Not tried: a real step.
   - Needed for it: short turns on the spot (`/gait/move/turn-left` and `-right`), never used by us so far.
 
 ## Ideas dropped
