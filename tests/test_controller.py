@@ -3,7 +3,7 @@ import time
 import unittest
 
 from sirius.commands import TRANSITIONS, parse
-from sirius.controller import DONE, FAILED, REFUSED, STOPPED, Controller, WalkBack
+from sirius.controller import CLEAR, DONE, FAILED, REFUSED, STOPPED, Controller, WalkBack, WalkForward
 from sirius.fake import FakeRobot
 from sirius.poses import LIE, POSES, SIT, STAND, identify
 from sirius.robot import Robot, RobotError
@@ -290,3 +290,110 @@ class Walking(ControllerTest):
         self.fake.fault = fault
         self.assertEqual(self.walk().status, DONE)
         self.assertIsNone(self.fake.walking_since)
+
+
+class WalkingForward(ControllerTest):
+    """Its distance sensor must see free space before and during every step forwards."""
+
+    def walk(self, seconds=0.5):
+        return self.dog.run(WalkForward(seconds), None, STAND)
+
+    def moves(self):
+        return [path for path, _ in self.fake.calls if path.startswith("gait/move")]
+
+    def refused(self, why):
+        result = self.walk()
+        self.assertEqual((result.status, self.moves()), (REFUSED, []))
+        self.assertIn(why, result.reason)
+
+    def stopped_early(self, why, within=0.6):
+        began = time.monotonic()
+        result = self.walk(1)
+        self.assertEqual(result.status, FAILED)
+        self.assertIn(why, result.reason)
+        self.assertIsNone(self.fake.walking_since)
+        self.assertLess(sum(self.fake.walked), within)
+        return time.monotonic() - began
+
+    def once_walking(self, change):
+        def watch():
+            while not self.fake.walking_since:
+                time.sleep(0.005)
+            time.sleep(0.25)
+            change()
+        threading.Thread(target=watch, daemon=True).start()
+
+    def test_walks_when_the_way_is_free(self):
+        self.assertEqual(self.walk().status, DONE)
+        self.assertEqual((set(self.moves()), len(self.fake.walked), self.fake.mode), ({"gait/move/forward"}, 1, "desktop"))
+
+    def test_refuses_with_something_in_front(self):
+        self.fake.ahead = CLEAR - 10
+        self.refused("in front")
+
+    def test_refuses_with_something_low_right_in_front(self):
+        self.fake.floor = 90
+        self.refused("low")
+
+    def test_refuses_where_it_sees_no_floor(self):
+        """The edge of a step, or a sensor that sees nothing at all."""
+        self.fake.floor = 2047
+        self.refused("no floor")
+
+    def test_refuses_without_a_working_sensor(self):
+        for what in ("error", "drop"):
+            with self.subTest(what):
+                self.fake.fault = lambda path: path == "sensor/tof" and what
+                self.refused("distance sensor")
+        self.fake.fault = lambda path: None
+        self.fake.distance_age = 5000
+        self.refused("distance sensor")
+        self.fake.distance_age = 1
+        self.fake.distances = [[{"distance_mm": 0, "valid": False}] * 4] * 4
+        self.refused("distance sensor")
+
+    def test_only_shorter_than_backwards(self):
+        self.assertEqual([self.walk(s).status for s in (0, 1.2, float("nan"))], [REFUSED] * 3)
+        self.assertEqual(self.moves(), [])
+
+    def test_something_that_appears_ends_it(self):
+        self.once_walking(lambda: setattr(self.fake, "ahead", 300))
+        self.stopped_early("in front")
+
+    def test_stops_before_it_reaches_what_is_in_front(self):
+        self.fake.ahead = CLEAR + 60
+        self.stopped_early("in front", 0.8)
+        self.assertGreater(self.fake.ahead, CLEAR - 120)
+
+    def test_losing_sight_of_the_floor_ends_it(self):
+        self.once_walking(lambda: setattr(self.fake, "floor", 2047))
+        self.stopped_early("no floor", 1)
+
+    def test_one_picture_without_floor_does_not_end_it(self):
+        """Seen on the real dog while it walked and swayed."""
+        def blink():
+            self.fake.floor = 2047
+            time.sleep(0.1)
+            self.fake.floor = 220
+        self.once_walking(blink)
+        self.assertEqual(self.walk(0.8).status, DONE)
+
+    def test_a_sensor_that_hangs_ends_it_quickly(self):
+        self.once_walking(lambda: setattr(self.fake, "fault", lambda path: path == "sensor/tof" and (time.sleep(3) or "drop")))
+        self.stopped_early("distance sensor", 1)
+
+    def test_the_reset_move_comes_first_and_the_way_is_checked_again(self):
+        self.fake.motor_mode = 0
+        reset = self.fake.post
+
+        def post(path, body):
+            if path.startswith("gait/move"):
+                self.fake.ahead = 300
+            return reset(path, body)
+        self.fake.post = post
+        self.assertEqual(self.walk().status, REFUSED)
+        self.assertEqual((self.fake.walked, "gait/move/forward" in self.moves()), ([], False))
+
+    def test_backwards_does_not_care_what_is_in_front(self):
+        self.fake.ahead = 100
+        self.assertEqual(self.dog.run(WalkBack(0.4), None, STAND).status, DONE)

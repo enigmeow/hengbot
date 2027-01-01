@@ -6,6 +6,9 @@
 "center" walks the dog backwards in short steps until it is in the middle of the picture. It needs
 --onboard, so that the walk is stopped by the dog itself, and the dog facing the left of the picture.
 
+"forward" is one short step forwards, also with --onboard: the dog's distance sensor must see free space, and the
+dog itself ends the step if something comes closer than about 35 cm to its nose.
+
 --dog-camera, with --onboard, also saves the dog's own video and puts both side by side. No sound.
 
 It can also start with the dog sitting or lying, if our last session through the helper left it like that.
@@ -23,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2
 
 from sirius.commands import STOP, parse
-from sirius.controller import DONE, FAILED, REFUSED, Controller, Result, WalkBack
+from sirius.controller import DONE, FAILED, REFUSED, Controller, Result, WalkBack, WalkForward
 from sirius.poses import identify
 from sirius.robot import Robot, RobotError
 from sirius.watched import SEEN_AS, Watched
@@ -74,10 +77,24 @@ def center(session, eyes, say, middle=0.5, near=0.05, most=5):
     return Result(FAILED, "Still not in the middle after all steps")
 
 
+def forward(session, eyes, say, seconds=0.5, room=0.35):
+    """One short step to the left in the picture. Refuses if the dog is too near that edge."""
+    before = eyes.across()
+    if before is None or before < room:
+        return Result(REFUSED, "The camera does not see the dog" if before is None else
+                      f"The dog is at {before:.2f} across the picture, too far left to walk forwards. Use center first")
+    result = session.run(WalkForward(seconds))
+    after = eyes.across()
+    say(f"  the dog went from {before:.2f} to {after if after is None else format(after, '.2f')} across the picture")
+    if result.status == DONE and (after is None or after > before - 0.005):
+        return Result(FAILED, "That step did not go forwards")
+    return result
+
+
 def main():
     onboard, both, wanted = "--onboard" in sys.argv, "--dog-camera" in sys.argv, []
     for words in (a for a in sys.argv[1:] if a not in ("--onboard", "--dog-camera")):
-        if words == "center" and onboard:
+        if words in ("center", "forward") and onboard:
             wanted.append(words)
             continue
         commands, note = parse(words)
@@ -131,7 +148,7 @@ def main():
         if ready.status == DONE if onboard else ready:
             session = Watched(dog, eyes.look, say)
             for command in wanted:
-                result = center(session, eyes, say) if command == "center" else session.run(command)
+                result = {"center": center, "forward": forward}[command](session, eyes, say) if isinstance(command, str) else session.run(command)
                 status = result.status != DONE
                 if status:
                     say(f"ended: {result.reason}")

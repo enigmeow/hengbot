@@ -18,7 +18,10 @@ class FakeRobot:
         self.playing_until, self.mode, self.paused = 0, "ground", False
         self.file, self.gravity = "", 10.0
         self.lean = lambda: 0.0  # radians its body really leans beyond what it was told
-        self.distances = [[{"distance_mm": 400 - 100 * row, "valid": True} for _ in range(4)] for row in range(4)]
+        self.ahead, self.floor = 2047, 220  # mm its distance sensor sees: something in front of it, and the floor
+        self.walking_to, self.pace = None, 300  # mm a second
+        self.heading = 0.0  # degrees, left is positive
+        self.distances, self.distance_age = None, 1  # to answer with exactly these, and how old they are in ms
         self.cancel_seconds = 0  # the real robot can take 2 to 3 seconds to stop
         self.sway = 0  # moves on its own by this much while its status says idle, until paused
         self.sways_when_paused = False
@@ -77,7 +80,7 @@ class FakeRobot:
             "motor/mode": {"current_mode": self.motor_mode},
             "action/status": {"is_playing": time.monotonic() < self.playing_until, "file_path": self.file},
             "sensor/imu": self._imu(),
-            "sensor/tof": {"distances_2d": self.distances},
+            "sensor/tof": {"distances_2d": self.distances or self._distances(), "data_age_ms": self.distance_age},
             "transform/status": self._transform(),
             "action/list": json.loads(ACTIONS.read_text())["data"],
         }.get(path)
@@ -91,13 +94,15 @@ class FakeRobot:
                     return {}  # the real robot also says "success" when it ignores a request
                 self.file = body["file_path"]
                 self._begin(self.file.rsplit("/", 1)[-1])
-            elif path == "gait/move/backward":
+            elif path in ("gait/move/backward", "gait/move/forward"):
+                self.walking_to = path.rsplit("/", 1)[-1]
                 if self.motor_mode != 1:  # the real robot plays its reset move instead of walking
                     self.motor_mode, self.resets = 1, self.resets + 1
                 else:
                     self.walking_since = self.walking_since or time.monotonic()
             elif path == "gait/stop":
                 if self.walking_since:
+                    self.ahead = self._ahead()
                     self.walked.append(time.monotonic() - self.walking_since)
                 self.walking_since = None
             elif path == "action/stop":
@@ -135,9 +140,22 @@ class FakeRobot:
             feet[side] = {axis: pose[f"{leg} {axis}"] for axis in "xyz"}
         return {"body": {k[5:]: v for k, v in pose.items() if k.startswith("body ")}, "head": {}, "foot_points": feet}
 
+    def _ahead(self):
+        """Where the thing in front is by now."""
+        walked = max(0, time.monotonic() - self.walking_since - self.walk_delay) if self.walking_since else 0
+        return self.ahead - self.pace * walked * (1 if self.walking_to == "forward" else -1) if self.ahead < 2047 else 2047
+
+    def _distances(self):
+        """As the real one did with a box: a thing in front fills every row, also where the floor was."""
+        ahead = max(11, min(2047, round(self._ahead())))
+        return [[{"distance_mm": ahead if ahead < 2047 or row < 3 or column in (0, 3) else self.floor, "valid": True}
+                 for column in range(4)] for row in range(4)]
+
     def _imu(self):
         pitch = self.pose()["body pitch"] + self.lean()
-        return {"linear_acceleration": {"x": self.gravity * math.sin(pitch), "y": 0, "z": self.gravity * math.cos(pitch)}}
+        half = math.radians(self.heading) / 2
+        return {"linear_acceleration": {"x": self.gravity * math.sin(pitch), "y": 0, "z": self.gravity * math.cos(pitch)},
+                "orientation": {"w": math.cos(half), "x": 0, "y": 0, "z": math.sin(half)}}
 
     def _begin(self, name):
         pair = next((pair for pair, file in TRANSITIONS.items() if file == name), None)

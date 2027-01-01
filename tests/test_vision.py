@@ -270,3 +270,34 @@ class NearMisses(unittest.TestCase):
             dog = mock.Mock(top=100, height=tall * 720, width=tall * 720 / shape, mask=np.zeros((360, 640), np.uint8))
             with self.subTest(tall=tall, shape=shape), mock.patch.object(pose, "slope", return_value=angle):
                 self.assertEqual(name(dog), wanted)
+
+
+class StepForward(unittest.TestCase):
+    """tools/watched_session.py: "forward" is to the left in the picture."""
+
+    def step(self, *across):
+        from sirius.controller import DONE, Result
+        from tools.watched_session import forward
+        places, self.walks = list(across), []
+
+        class Eyes:
+            def across(self):
+                return places.pop(0) if len(places) > 1 else places[0]
+
+        class Session:
+            def run(_, walk):
+                self.walks.append(walk)
+                return Result(DONE)
+        return forward(Session(), Eyes(), lambda text: None).status
+
+    def test_one_short_step(self):
+        self.assertEqual(self.step(0.6, 0.5), "done")
+        self.assertEqual([(w.direction, w.seconds) for w in self.walks], [("forward", 0.5)])
+
+    def test_refuses_near_the_edge_or_unseen(self):
+        for place in (0.3, None):
+            self.assertEqual(self.step(place), "refused")
+            self.assertEqual(self.walks, [])
+
+    def test_going_the_wrong_way_is_a_failure(self):
+        self.assertEqual(self.step(0.5, 0.58), "failed")

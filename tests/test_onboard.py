@@ -14,7 +14,7 @@ import unittest
 from onboard.client import Client
 from onboard.helper import Helper
 from sirius.commands import TRANSITIONS, parse
-from sirius.controller import DONE, REFUSED, Controller, WalkBack
+from sirius.controller import DONE, FAILED, REFUSED, Controller, WalkBack, WalkForward
 from sirius.fake import FakeRobot
 from sirius.robot import Robot
 from sirius.watched import SEEN_AS, Watched
@@ -80,6 +80,16 @@ class OnboardTest(unittest.TestCase):
     def test_nothing_moves_before_taking_over(self):
         self.assertEqual(self.sit().status, REFUSED)
         self.assertEqual(self.fake.calls, [])
+
+    def test_walks_forwards_until_something_is_in_the_way(self):
+        self.mac.prepare()
+        self.assertEqual(self.mac.run(WalkForward(0.4)).status, DONE)
+        self.assertEqual(self.fake.walking_to, "forward")
+        self.fake.ahead = 520
+        result = self.mac.run(WalkForward(1))
+        self.assertEqual((result.status, self.fake.walking_since), (FAILED, None))
+        self.assertIn("in front", result.reason)
+        self.assertEqual(self.mac.run(WalkForward(0.4)).status, REFUSED)
 
     def test_works_with_the_camera_check(self):
         self.mac.prepare()
@@ -155,12 +165,21 @@ class OnboardTest(unittest.TestCase):
         self.assertEqual(sum('"refused"' in line for line in out.getvalue().splitlines()), 3)
 
     def test_reports_tilt_distances_and_current(self):
-        self.fake.distances[3][1] = {"distance_mm": 0, "valid": False}
+        self.fake.distances = [[{"distance_mm": 400 - 100 * row, "valid": (row, column) != (3, 1)} for column in range(4)] for row in range(4)]
         time.sleep(0.5)
         state = self.mac.state()
         self.assertEqual([round(g, 3) for g in state["gravity"]], [0, 0, 10])
         self.assertEqual(state["distances"], [[400] * 4, [300] * 4, [200] * 4, [100, None, 100, 100]])
         self.assertEqual(state["current"], -1.2)
+
+    def test_reports_which_way_it_faces(self):
+        for degrees in (0, 30, -170):
+            self.fake.heading = degrees
+            time.sleep(0.5)
+            self.assertAlmostEqual(self.mac.state()["heading"], degrees, 3)
+        self.fake._imu = lambda: {"linear_acceleration": {"x": 0, "y": 0, "z": 10}}
+        time.sleep(0.5)
+        self.assertIsNone(self.mac.state()["heading"])  # only for the record, so a missing one stops nothing
 
     def test_a_broken_distance_sensor_stops_nothing_and_is_not_asked_again(self):
         asked = []

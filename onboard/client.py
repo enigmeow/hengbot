@@ -4,7 +4,7 @@ import json
 import threading
 import time
 
-from sirius.controller import FAILED, REFUSED, STANDING_HEIGHT, Result, WalkBack
+from sirius.controller import FAILED, REFUSED, STANDING_HEIGHT, Result, Walk
 from sirius.robot import Unreachable
 
 
@@ -115,8 +115,8 @@ class Client:
     def run(self, commands, epoch=None, expected=None):
         if epoch is not None and epoch != self.epoch:
             return Result("refused", "There was a stop after this was asked for")
-        if isinstance(commands, WalkBack):
-            return self._ask(60, do="walk_back", seconds=commands.seconds)
+        if isinstance(commands, Walk):
+            return self._ask(60, do="walk_" + commands.direction, seconds=commands.seconds)
         command, = commands
         return self._ask(120, do="run", command=command.name, expected=expected)
 

@@ -11,7 +11,8 @@ may go on from there, but only if it asks for that and nothing has changed since
 In:  {"beat": n, "at": t}   several times a second, t from the sender's clock
      {"id": n, "at": t, "do": "prepare", "resume": true or false}
      {"id": n, "at": t, "do": "run", "command": name, "expected": posture}
-     {"id": n, "at": t, "do": "walk_back", "seconds": s}   short; it ends early if the Mac goes quiet
+     {"id": n, "at": t, "do": "walk_backward" or "walk_forward", "seconds": s}
+                            short; it ends early if the Mac goes quiet or, forwards, if something is in the way
      {"stop": true}         always obeyed, however late
 Out: {"state": {...}}   {"log": text}   {"id": n, "status": ..., "reason": ..., "completed": [...]}
 """
@@ -26,7 +27,7 @@ import time
 from pathlib import Path
 
 from sirius.commands import COMMANDS
-from sirius.controller import DONE, FAILED, REFUSED, STANDING_HEIGHT, Controller, Result, WalkBack
+from sirius.controller import DONE, FAILED, REFUSED, STANDING_HEIGHT, Controller, Result, WalkBack, WalkForward
 from sirius.poses import identify
 from sirius.robot import Robot, RobotError, upright
 
@@ -99,8 +100,9 @@ class Helper:
             state = {"beat": self.beat, "finished": self.finished, "distances": self.distances}  # before reading the pose
             try:
                 pose = self.robot.pose()
-                gravity = self.robot.gravity()
-                state |= {"pose": pose, "named": identify(pose), "playing": self.robot.playing(), "upright": upright(gravity), "gravity": gravity}
+                gravity, heading = self.robot.attitude()
+                state |= {"pose": pose, "named": identify(pose), "playing": self.robot.playing(), "upright": upright(gravity),
+                          "gravity": gravity, "heading": heading}
                 if time.monotonic() - asked > 2:
                     charge, current = self.robot.power()
                     battery, asked = {"charge": charge, "current": current, "hottest": max(self.robot.temperatures().values())}, time.monotonic()
@@ -138,8 +140,8 @@ class Helper:
             return Result(REFUSED, problem)
         if message.get("do") == "prepare":
             return Result(DONE) if self._take_over(message.get("resume") is True) else Result(REFUSED, "I could not take over the dog")
-        if message.get("do") == "walk_back":
-            return self.controller.run(WalkBack(float(message["seconds"])), epoch, "stand")
+        if walk := {"walk_backward": WalkBack, "walk_forward": WalkForward}.get(message.get("do")):
+            return self.controller.run(walk(float(message["seconds"])), epoch, "stand")
         command = BY_NAME.get(message.get("command"))
         if message.get("do") != "run" or command is None or not message.get("expected"):
             return Result(REFUSED, "I don't know that request")

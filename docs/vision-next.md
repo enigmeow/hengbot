@@ -73,9 +73,14 @@ At 1280x720 half an inch is not usable at the back of the mat (28 % straight on 
 - **A.** Measure the distance sensor: direction, delay, black mat, shiny floor, glass, something cat-sized, the edge of a step. The first part comes with stage 1.
   *Begun 2027-01-01: a large box was seen in every reading from 12 to 2 inches, and answers take about 5 ms. The other things are still to do.*
 - **B.** A stop on the dog itself from that sensor. It must work without Mac and Wi-Fi: the link has gone silent for 2 to 12 s. Before any other driving. It has to subtract the floor it normally sees. It can be tested standing, with an object moved by hand. It presumably looks forwards, so walking backwards stays unguarded.
-- **C.** Walking forwards on the mat. Our program has only ever walked backwards, and the camera presumably looks forwards.
+  *Written 2027-01-01, pretend dog only: before and during a walk forwards, `sirius/controller.py` refuses or ends it if something is nearer than 450 mm in the upper two rows or 120 mm in the lower two, if it sees no floor, or if the sensor is slow, old or silent. It runs on the dog, in the helper. Edges, dark and shiny things are untested.*
+- **C.** Walking forwards on the mat. *Written, pretend dog only: `forward` in `tools/watched_session.py`, one step of 0.5 s.* First on the real dog: how far does one step go, and how long does it take to stop?
 - **D.** Only watching: free floor drawn over the dog's video from a depth model. Likely weak spot: a shiny floor seen from about 15 cm up.
 - **E.** Stop, look, one short step, stop, look again.
+- **F.** Keep it on course (the user's idea: it turns a little while it walks). Pick a target in the dog's own picture, take one step, stand still, find the target again, and turn by the difference before the next step. Two sources:
+  - *How much did it turn?* Its own sense of direction. It held within 0.1 degrees over a session at rest, with one odd reading of 3 degrees. The helper reports it as `heading`, so every walk will show the drift per step.
+  - *Where is the target?* Its camera, because a heading says nothing about a step to the side. To be tried first on the films we have.
+  - Needed for it: short turns on the spot (`/gait/move/turn-left` and `-right`), never used by us so far.
 
 ## Ideas dropped
 

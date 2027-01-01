@@ -24,6 +24,16 @@ def upright(gravity):
     return gravity[2] > 4
 
 
+def _heading(turned):
+    """Degrees around the upright axis, from a quaternion, or None."""
+    try:
+        w, x, y, z = (turned[k] for k in "wxyz")
+        heading = math.degrees(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
+        return heading if math.isfinite(heading) else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 class Robot:
     def __init__(self, host=DEFAULT_HOST, port=8088, interface=None, timeout=4):
         self.host, self.port, self.interface, self.timeout = host, port, interface, timeout
@@ -104,17 +114,24 @@ class Robot:
 
     def gravity(self):
         """[x, y, z], measured. About [0, 0, 10] when level. Single readings jump by several degrees."""
+        return self.attitude()[0]
+
+    def attitude(self):
+        """(gravity, heading): which way it faces, in degrees, or None. Only differences mean something: it has no compass."""
         for _ in range(2):  # one bad reading should not end a session
-            felt = self.imu()["linear_acceleration"]
-            felt = [felt[axis] for axis in "xyz"]
+            data = self.imu()
+            felt = [data["linear_acceleration"][axis] for axis in "xyz"]
             if all(map(math.isfinite, felt)):
-                return felt
+                return felt, _heading(data.get("orientation"))
         raise RobotError("sensor/imu: the tilt is not a number")
 
-    def distances(self):
-        """Its 4x4 distance sensor: 4 rows of 4 in mm, None where it has no valid reading."""
-        return [[cell["distance_mm"] if cell["valid"] else None for cell in row]
-                for row in self._call("GET", "sensor/tof")["distances_2d"]]
+    def distances(self, timeout=None):
+        """Its 4x4 distance sensor: 4 rows of 4 in mm, None where it has no valid reading, 2047 for nothing in range."""
+        robot = Robot(self.host, self.port, self.interface, timeout) if timeout else self
+        data = robot._call("GET", "sensor/tof")
+        if not data["data_age_ms"] < 500:
+            raise RobotError("sensor/tof: this picture is old")
+        return [[cell["distance_mm"] if cell["valid"] else None for cell in row] for row in data["distances_2d"]]
 
     def imu(self):
         return self._call("GET", "sensor/imu")
@@ -143,9 +160,9 @@ class Robot:
     def set_mode(self, mode):
         self._call("POST", "user/robot-mode", {"robot_mode": mode})
 
-    def walk_back(self, speed):
-        """Lasts about a third of a second, so resend it. Only gait/stop surely ends it."""
-        self._call("POST", "gait/move/backward", {"speed": speed})
+    def walk(self, direction, speed):
+        """"forward" or "backward". Lasts about a third of a second, so resend it. Only gait/stop surely ends it."""
+        self._call("POST", f"gait/move/{direction}", {"speed": speed})
 
     def play(self, path, torque):
         """Success only means the request arrived. Check playing() to see if it was accepted."""

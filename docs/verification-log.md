@@ -327,6 +327,13 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 - The box never made a standing dog look like a lying one. Lying reads 31 mm in the lowest row with the upper rows clear (over 530); a box fills all rows. Closer than 2 inches, and something low such as a paw or a shoe, were not tried.
 - Only one box was tried; its colour and surface were not noted. Not tried: black, shiny, glass, thin table legs, a cat, the edge of a step, and anything while the dog walks.
 
+## 2027-01-01, walking forwards with a distance stop (simulated dog only)
+
+- Written test first: without the stop, ten of the new tests failed, as they should.
+- The limits come from recordings of the real dog. In the walk back at 12:01 the upper two rows of the sensor never read under 430 mm, while the lower two jumped with the swaying. The lowest reading of the lower two without anything in front was 129 mm, standing.
+- The rule, run over those recordings, flags all 73 readings with the box at the measured places. Without the box it flags some too, mostly because the door frame really was 430 to 450 mm away. So near that door frame it will refuse to walk.
+- **Nothing of this has run on the real dog.** Not known: how far and how fast it walks forwards, how long it takes to stop, and whether its own front feet come into view.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

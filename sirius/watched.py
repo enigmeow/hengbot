@@ -4,7 +4,7 @@ The camera can only refuse. It never starts a move, and it does not replace a pe
 """
 import time
 
-from .controller import DONE, FAILED, REFUSED, Result, WalkBack
+from .controller import DONE, FAILED, REFUSED, Result, Walk
 from .poses import identify
 from .robot import Unreachable
 
@@ -51,14 +51,14 @@ class Watched:
         return False
 
     def run(self, command):
-        """Do one command or WalkBack. Anything but done ends the session."""
+        """Do one command or Walk. Anything but done ends the session."""
         if self.over:
             return Result(REFUSED, f"This session is over: {self.over}")
         epoch = self.controller.epoch
         result = self._run(command, epoch)
         if result.status != DONE:
             self.over = result.reason or result.status
-        name = f"walk back {command.seconds} s" if isinstance(command, WalkBack) else command.name
+        name = f"walk {command.direction} {command.seconds} s" if isinstance(command, Walk) else command.name
         self.log(f"  {name}: {result.status}{', ' + result.reason if result.reason else ''}")
         return result
 
@@ -70,7 +70,7 @@ class Watched:
             return Result(REFUSED, "The dog is not in a pose I know")
         if seen := self._agrees(before):
             return Result(REFUSED, f"The dog says {before}, but the camera says {seen}")
-        result = self.controller.run(command if isinstance(command, WalkBack) else [command], epoch, before)
+        result = self.controller.run(command if isinstance(command, Walk) else [command], epoch, before)
         if result.status != DONE:
             return result
         after = identify(self.controller.robot.pose())

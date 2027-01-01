@@ -24,7 +24,12 @@ MAX_LEG_TEMP = 55  # °C. Our own cautious limit, not the vendor's; the hottest 
 MAX_TILTED = 5  # degrees between two medians; single readings were up to 7 off in tilt and 10 in roll
 STANDING_HEIGHT = 120  # looser than a pose match, because it sways when idle
 HELP = "Switch it off, then on again: it stands up by itself when it starts."
-MAX_WALK = 1.5  # seconds
+# Walking forwards, all in mm from its distance sensor, which reads 5 to 10 cm more than the distance from its nose.
+# Seen on 2027-01-01 while it stood and walked: the upper two rows were steady, the lower two followed its swaying.
+CLEAR = 450  # nothing nearer than this in the upper two rows
+LOW = 120  # nor nearer than this in the lower two, which see the floor at 130 and more
+FLOOR = 1000  # the middle of the lowest row must see something nearer than this
+NO_FLOOR = "it sees no floor in front"  # a single picture can say so without reason
 WALK_SPEED = 0.45  # a fraction; owners report 0.10 marches in place and 0.45 walks
 WALK_RESEND = 0.3
 WALK_START = 2.5  # seconds for the legs to start moving; the robot accepts walks it then ignores
@@ -34,6 +39,17 @@ DONE, REFUSED, FAILED, STOPPED = "done", "refused", "failed", "stopped"
 def _between(a, b):
     """Degrees between two directions."""
     return math.degrees(math.acos(max(-1, min(1, sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b) or 1)))))
+
+
+def _in_the_way(rows):
+    """Why not to walk forwards, from one picture of its distance sensor, or None."""
+    if len(rows) != 4 or any(len(row) != 4 or None in row for row in rows):
+        return "its distance sensor has no full picture"
+    if (near := min(rows[0] + rows[1])) < CLEAR:
+        return f"something is in front, {near} mm from its distance sensor"
+    if (near := min(rows[2] + rows[3])) < LOW:
+        return f"something low is right in front, {near} mm from its distance sensor"
+    return NO_FLOOR if min(rows[3][1:3]) > FLOOR else None
 
 
 class Refused(RobotError):
@@ -49,9 +65,18 @@ class Result:
 
 
 @dataclass(frozen=True)
-class WalkBack:
-    """A short walk backwards from standing. Give it to run() in place of a list of commands."""
+class Walk:
+    """A short walk from standing: WalkBack or WalkForward. Give it to run() in place of a list of commands."""
     seconds: float  # counted from when the legs start to move
+
+
+class WalkBack(Walk):
+    direction, most = "backward", 1.5
+
+
+class WalkForward(Walk):
+    """Only while its distance sensor sees free space."""
+    direction, most = "forward", 1.0
 
 
 class _Job:
@@ -279,8 +304,8 @@ class Controller:
             reason = f"The dog changed from {job.expected} to {posture} by itself, so I won't move it"
             self.log("  " + reason)
             return REFUSED, reason
-        if isinstance(commands, WalkBack):
-            return self._walk(commands.seconds, posture, job.cancel)
+        if isinstance(commands, Walk):
+            return self._walk(commands, posture, job.cancel)
         steps = plan(commands, posture)
         if not steps:
             self.log("  Already there.")
@@ -354,11 +379,29 @@ class Controller:
             raise Refused(problem)
         return not cancel.is_set()
 
-    def _walk(self, seconds, posture, cancel):
-        if posture != STAND or not 0 < seconds <= MAX_WALK:
-            return REFUSED, f"I only walk from standing, for up to {MAX_WALK} s"
+    def _look_ahead(self):
+        try:
+            return _in_the_way(self.robot.distances(timeout=0.3))
+        except (RobotError, KeyError, TypeError, ValueError) as exc:
+            return f"its distance sensor does not answer ({exc})"
+
+    def _check_ahead(self, walk):
+        """Refuse a walk forwards unless the way is free."""
+        if isinstance(walk, WalkForward):
+            problems = []
+            for _ in range(5):
+                problems.append(self._look_ahead())
+                time.sleep(0.05)
+            sure = [p for p in problems if p and p != NO_FLOOR]
+            if sure or all(problems):
+                raise Refused("I won't walk forwards: " + (sure or problems)[0])
+
+    def _walk(self, walk, posture, cancel):
+        if posture != STAND or not 0 < walk.seconds <= walk.most:
+            return REFUSED, f"I only walk {walk.direction} from standing, for up to {walk.most} s"
         if not self._may_start("a walk", STAND, cancel):
             return STOPPED,
+        self._check_ahead(walk)
         reason = ""
         try:
             self.robot.set_mode("ground")
@@ -366,14 +409,15 @@ class Controller:
                 return STOPPED,
             if not self.robot.walking_ready():
                 self.log("  Its motors are not in walking mode, so it plays its reset move first.")
-                self.robot.walk_back(WALK_SPEED)
+                self.robot.walk("backward", WALK_SPEED)  # never forwards: nobody looks ahead meanwhile
                 cancel.wait(self.start_grace * 2)  # it took 2.8 s, and a stop would interrupt it
                 self.robot.stop()
                 if not self._may_start("a walk", STAND, cancel):
                     return STOPPED,
                 if not self.robot.walking_ready():
                     raise Refused("Its motors did not change to walking mode")
-            reason = self._keep_walking(seconds, cancel)
+            self._check_ahead(walk)  # again, because the reset takes seconds
+            reason = self._keep_walking(walk, cancel)
         finally:
             self._end_walk()
         if cancel.is_set():
@@ -384,17 +428,24 @@ class Controller:
             raise RobotError("The walk did not end in the stand pose")
         return (FAILED, reason + ", so I ended the walk") if reason else (DONE,)
 
-    def _keep_walking(self, seconds, cancel):
+    def _keep_walking(self, walk, cancel):
         """Walk for this long once the legs move. Returns why it ended early, or ""."""
         still, began, moving, sent, tipped = self.robot.pose(), time.monotonic(), None, 0, 0
+        floor_seen = began
         while not cancel.is_set():
             now = time.monotonic()
-            if moving and now - moving >= seconds:
+            if moving and now - moving >= walk.seconds:
                 return ""
             if not moving and now - began >= WALK_START:
                 return "The dog took the command but its legs did not move"
+            if isinstance(walk, WalkForward):
+                problem = self._look_ahead()
+                if problem != NO_FLOOR:
+                    floor_seen = time.monotonic()
+                if problem and (problem != NO_FLOOR or time.monotonic() - floor_seen > 0.3):
+                    return problem
             if now - sent >= WALK_RESEND:
-                self.robot.walk_back(WALK_SPEED)
+                self.robot.walk(walk.direction, WALK_SPEED)
                 sent = now
             tipped = 0 if self.robot.upright() else tipped + 1
             if tipped >= 3:
