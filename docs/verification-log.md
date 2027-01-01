@@ -365,6 +365,13 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 - Installed on the dog at 13:14, while it charged. It took three tries, each found by measuring and not by an error message: systemd hid the helper's signal file from the reader, then the reader was not on the channel of the dog's ROS programs (71). At 13:21: joints in 115 of 117 reports, the first after 0.4 s, all named standing, as the dog was. No moves.
 - The limit is now 170 steps instead of 120, because the dog stood up to 113 steps differently after a walk.
 
+## 2027-01-01, pose from joints in a second session, and the distance stop with a close box (13:24 to 13:39)
+
+- Sit, stand, lie down, stand through the helper, with the live joint reader: all done. At rest the joints named the pose right in all 87 reports (62 standing, 13 sitting, 12 lying), also in the 16 where the webcam was unsure. Furthest joint from its usual place: standing 91 steps, sitting 12, lying 13; the limit is 170.
+- **Box in front, 248 mm from the sensor, about 20 cm from the nose: it refused to walk, and nothing moved** (no joint changed by even one step, the heading stayed the same).
+- The first try did not count: a tape measure on the mat joined the box and the dog into one outline, the webcam check found no pose, and the step was never requested.
+- Not shown yet: that it ends a step which has already begun.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

@@ -294,6 +294,12 @@ class StepForward(unittest.TestCase):
         self.assertEqual(self.step(0.6, 0.5), "done")
         self.assertEqual([(w.direction, w.seconds) for w in self.walks], [("forward", 0.5)])
 
+    def test_its_length_can_be_given(self):
+        from tools.watched_session import step_length
+        self.assertEqual([step_length(w) for w in ("forward", "forward 0.8", "forward 1")], [0.5, 0.8, 1])
+        for words in ("forward 1.1", "forward 0", "forward nan", "forward far", "forward 1 1", "sit", "center"):
+            self.assertIsNone(step_length(words), words)
+
     def test_refuses_near_the_edge_or_unseen(self):
         for place in (0.3, None):
             self.assertEqual(self.step(place), "refused")

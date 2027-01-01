@@ -7,7 +7,7 @@
 --onboard, so that the walk is stopped by the dog itself, and the dog facing the left of the picture.
 
 "forward" is one short step forwards, also with --onboard: the dog's distance sensor must see free space, and the
-dog itself ends the step if something comes closer than about 35 cm to its nose.
+dog itself ends the step if something comes too close. "forward 1" is a step of 1 second, the longest allowed.
 
 --dog-camera, with --onboard, also saves the dog's own video and puts both side by side. No sound.
 
@@ -77,6 +77,16 @@ def center(session, eyes, say, middle=0.5, near=0.05, most=5):
     return Result(FAILED, "Still not in the middle after all steps")
 
 
+def step_length(words):
+    """Seconds of a "forward" or "forward 0.8". None for anything else."""
+    name, _, seconds = words.partition(" ")
+    try:
+        seconds = float(seconds or 0.5)
+    except ValueError:
+        return None
+    return seconds if name == "forward" and 0 < seconds <= WalkForward.most else None
+
+
 def forward(session, eyes, say, seconds=0.5, room=0.35):
     """One short step to the left in the picture. Refuses if the dog is too near that edge."""
     before = eyes.across()
@@ -94,7 +104,7 @@ def forward(session, eyes, say, seconds=0.5, room=0.35):
 def main():
     onboard, both, wanted = "--onboard" in sys.argv, "--dog-camera" in sys.argv, []
     for words in (a for a in sys.argv[1:] if a not in ("--onboard", "--dog-camera")):
-        if words in ("center", "forward") and onboard:
+        if (words == "center" or step_length(words)) and onboard:
             wanted.append(words)
             continue
         commands, note = parse(words)
@@ -148,7 +158,12 @@ def main():
         if ready.status == DONE if onboard else ready:
             session = Watched(dog, eyes.look, say)
             for command in wanted:
-                result = {"center": center, "forward": forward}[command](session, eyes, say) if isinstance(command, str) else session.run(command)
+                if command == "center":
+                    result = center(session, eyes, say)
+                elif isinstance(command, str):
+                    result = forward(session, eyes, say, step_length(command))
+                else:
+                    result = session.run(command)
                 status = result.status != DONE
                 if status:
                     say(f"ended: {result.reason}")
