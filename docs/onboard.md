@@ -119,7 +119,8 @@ The boot service `dogbot` (`onboard/dogbot.service`) runs Claude Code as the res
 | Do | Command |
 |---|---|
 | Status | `systemctl status sirius-helper` |
-| Measured joints, **not installed yet** | copy `onboard/sirius-joints.service` to `/etc/systemd/system/`, `systemctl daemon-reload`, `systemctl enable --now sirius-joints` |
+| Measured joints: status, turn off | `systemctl status sirius-joints`, `systemctl disable --now sirius-joints` |
+| Measured joints: install | copy `onboard/sirius-joints.service` to `/etc/systemd/system/`, `systemctl daemon-reload`, `systemctl enable --now sirius-joints` |
 | Log | `journalctl -u sirius-helper` |
 | Update after a push to GitHub | `cd /opt/hengbot && git pull --ff-only && systemctl restart sirius-helper` |
 | Turn off | `systemctl disable --now sirius-helper` |
@@ -130,7 +131,7 @@ A firmware update may remove it. That has not been tried.
 
 ## Measured joints (`onboard/joints.py`)
 
-*Written 2027-01-01, tested on the Mac only, not installed on the dog.*
+*Installed on the dog 2027-01-01, starts at boot.*
 
 - A second small service, `sirius-joints`, listens to `/device_modbus/read_buffer_view` and writes the 14 measured joints to `/run/sirius-joints/now.json`, ten times a second. It sends nothing to the dog.
 - It listens only while the helper knocks at the socket `/run/sirius-joints/wish`, so only during a session. Not a file in the helper's folder: with `DynamicUser` and `RuntimeDirectoryPreserve`, systemd hides that from every other service.
@@ -138,4 +139,5 @@ A firmware update may remove it. That has not been tried.
 - The helper adds `joints` and `joints_named` to its reports. **They are only for the record. No move depends on them yet.**
 - A reading counts as fresh only if something in the block of 85 numbers has changed. The joints alone cannot show that: at rest they stayed the same for 44 s.
 - Test with real ROS 2, no dog: see the top of `tests/ros/Dockerfile`.
-- To check when installing: does a user without rights hear the topic on the dog, how much processor time it takes there (limited to 20 % of a core), and do the moves still run as smoothly.
+- On the dog it takes about 5 % of one core during a session, next to nothing otherwise, and 34 MB. It is limited to 20 %.
+- Still to see: sitting and lying live, whether moves run as smoothly with it, and a start after a reboot.

@@ -362,6 +362,7 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 - At rest in the 12:55 session, which it had not learned from: 172 samples, all named standing. The webcam said standing in 112 and was unsure in 60, because the dog had turned. So this works where the background method does not.
 - Not shown yet: sitting and lying in a second session, other days, a dog that is held, pushed or has slipped. One resting reading was 129 steps away from standing, so the limit of 120 is tight.
 - To use it live, the helper needs the numbers from a ROS topic. Written the same day, on the Mac only: [onboard.md](onboard.md#measured-joints-onboardjointspy). In a container with ROS 2 Humble and a pretend motor program it gave ten readings a second, at most 0.1 s old, as a user without rights.
+- Installed on the dog at 13:14, while it charged. It took three tries, each found by measuring and not by an error message: systemd hid the helper's signal file from the reader, then the reader was not on the channel of the dog's ROS programs (71). At 13:21: joints in 115 of 117 reports, the first after 0.4 s, all named standing, as the dog was. No moves.
 - The limit is now 170 steps instead of 120, because the dog stood up to 113 steps differently after a walk.
 
 ## Open questions
