@@ -241,6 +241,13 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 
 - Dog on battery, reboot at 08:19, answering pings at 08:20:15. The helper, the vendor's programs and dogbot all came back by themselves.
 
+## 2027-01-01, first start without ten vendor programs
+
+- Restart at 08:37, dog on battery and standing. It froze and stayed standing during the restart.
+- After 76 s: 23 vendor programs running, none of the ten. Load 8.9, against more than 20 at the earlier starts.
+- Screen, sound and camera functions are still offered; not used yet. Ports 8088, 8080 and 8765 answer.
+- The clock jumped to 2030. `chronyd` stepped it by 98,214,025 s, and the vendor's `run.sh` added the same again a moment later. `chronyc makestep` put it right.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

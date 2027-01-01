@@ -15,7 +15,7 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 - **One tilted reading is not a fall.** Landing jolts do it. Ask for several in a row.
 - A stop can take 2 to 3 s to act.
 - **Keep pets away from the mat.** A cat walked up to the dog during a session. The camera check stops the next move, not one already playing.
-- **Before a restart: cable out, dog on the mat, someone beside it.** It stands up by itself afterwards, and its legs may go limp as it shuts down. Once it was found lying on its belly, still plugged in, some minutes after a start, in a pose our program does not know. Don't start a move from there; restart it instead.
+- **Before a restart: cable out, dog on the mat, someone beside it.** It moves by itself afterwards. Restarted while standing, it froze and stayed standing (seen by the user on 2027-01-01); its legs did not go limp. Switching the power off may be different. Once it was found lying on its belly, still plugged in, some minutes after a start, in a pose our program does not know. Don't start a move from there; restart it instead.
 
 ## Readings
 

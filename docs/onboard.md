@@ -43,7 +43,7 @@ Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md]
 
 ## Starting without some vendor programs
 
-**Installed 2027-01-01 for the next restart; tested with a stand-in service, not yet with a real start.**
+**In use since the restart on 2027-01-01 at 08:37.** Exactly the ten are gone, the other 23 run, and the dog stood in a pose we know.
 
 The vendor's start script reads one list of 33 programs. `onboard/trim.py` writes a copy without the ten below, and systemd shows that copy to the script (`onboard/sirius-trim.conf`). The vendor's file is not changed. If the list looks different from what we know, for example after a firmware update, everything starts as before.
 
