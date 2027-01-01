@@ -59,3 +59,4 @@ Details: [screen-and-mic.md](screen-and-mic.md).
 
 - "Our program said done" and "the dog did it" are different claims. Check the video and the dog's log before reporting a move as working.
 - Test a theory before building on it: the clock service was wrong, and Wi-Fi scans were dismissed too early on one measurement.
+- **The pose check only fits one distance.** Put the dog at the back of the mat, close to the blanket, side-on with its head to the left. Nearer to the camera, a lying dog is "unsure" or even "standing" (seen 2027-01-01).
