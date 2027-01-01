@@ -32,7 +32,7 @@ class FakeRobot:
         self.seeing = False  # vision detection, which its video needs
         self.walking_since, self.walked = None, []  # seconds of each walk
         self.motor_mode, self.walk_delay = 1, 0.2  # the legs start this long after the command
-        self.resets = 0
+        self.resets, self.reset_seconds, self.resetting = 0, 0.3, 0  # the real reset takes about 2.8 s
         self.unsafe = []  # moves that started from the wrong pose
         self.ignored = []  # moves requested while another was running
         # Faults, all off. Tests turn them on.
@@ -102,12 +102,16 @@ class FakeRobot:
                 self.walking_to = path.rsplit("/", 1)[-1]
                 if self.motor_mode != 1:  # the real robot plays its reset move instead of walking
                     self.motor_mode, self.resets = 1, self.resets + 1
+                    # Then it walks as told, until gait/stop: one command was enough for 1.3 s on 2027-01-01.
+                    self.resetting = self.walking_since = time.monotonic() + self.reset_seconds
                 else:
                     self.walking_since = self.walking_since or time.monotonic()
             elif path == "gait/stop":
                 if self.walking_since:
                     self.ahead = self._ahead(self.coast)
-                    self.walked.append(time.monotonic() - self.walking_since)
+                    self.walked.append(max(0, time.monotonic() - self.walking_since))
+                    if time.monotonic() < self.resetting:
+                        self.unsafe.append(("reset", "stopped"))
                 self.walking_since = None
             elif path == "action/stop":
                 self.playing_until = min(self.playing_until, time.monotonic() + self.cancel_seconds)

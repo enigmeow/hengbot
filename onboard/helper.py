@@ -141,7 +141,14 @@ class Helper:
         if message.get("do") == "prepare":
             return Result(DONE) if self._take_over(message.get("resume") is True) else Result(REFUSED, "I could not take over the dog")
         if walk := {"walk_backward": WalkBack, "walk_forward": WalkForward}.get(message.get("do")):
-            return self.controller.run(walk(float(message["seconds"])), epoch, "stand")
+            walking = self.left and self.left.with_name("walking")  # for ExecStopPost in sirius-helper.service
+            if walking:
+                walking.touch()
+            try:
+                return self.controller.run(walk(float(message["seconds"])), epoch, "stand")
+            finally:
+                if walking:
+                    walking.unlink(missing_ok=True)
         command = BY_NAME.get(message.get("command"))
         if message.get("do") != "run" or command is None or not message.get("expected"):
             return Result(REFUSED, "I don't know that request")

@@ -8,6 +8,8 @@ StartLimitBurst=10
 [Service]
 WorkingDirectory=/opt/hengbot
 ExecStart=/usr/bin/python3 -B -m onboard.helper --serve /run/sirius-helper/helper.sock
+# If it dies while the dog walks, the dog would walk on. Also runs after a crash.
+ExecStopPost=/bin/sh -c 'if [ -e /run/sirius-helper/walking ]; then curl -s -m 2 -X POST -H "Content-Type: application/json" -d "{}" http://127.0.0.1:8088/api/v1/gait/stop; rm -f /run/sirius-helper/walking; fi'
 Restart=always
 RestartSec=3
 # The dog's journal keeps only warnings and worse, so ours are marked as warnings.

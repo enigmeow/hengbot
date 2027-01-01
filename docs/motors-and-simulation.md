@@ -7,7 +7,13 @@ Collected 2027-01-01. Our dog has firmware 2.4.5 with joint controller 2.5.9; th
 - `/device_modbus/read_buffer_view` gives 85 numbers about 118 times a second. **Numbers 20 to 33 are the 14 measured joint positions.** `/device_modbus/write_buffer_view` gives the commands, 0 to 13 in the same order.
 - The joints followed their commands after about 0.1 s. Apart from that they were off by up to about 20 steps, 2 degrees if a turn has 4,096 steps. Joints that move clearly matched at 0.99 or better.
 - 53 to 58 fit the battery: 7,956 mV, -1,470 mA, 1,950 mAh, 82 %. 73 to 83 change as often as the distance sensor. 34 to 45 are 12 numbers from 12 to 15, unknown.
-- Which number is which joint is not known yet. That takes one move at a time.
+- In a session with sit, stand, lie down, stand, the measured joints told the three poses apart clearly. Middle values of the 14, measured, at rest:
+  - standing: 2111 2259 2141 1976 1807 1975 2011 2147 2014 2104 1968 2105 2056 1983
+  - sitting: 2113 2033 2045 1980 2058 2059 1909 1861 2375 2184 2225 1726 2057 1748
+  - lying: 2220 3446 2853 1849 646 1238 1849 2582 2846 2257 1514 1270 2059 1985
+- At rest they were up to 33 steps, 3 degrees, off their commands. During moves the biggest miss was 370 steps.
+- The 12 unknown numbers rose slowly from 12 to 15 just after the boot to 17 to 21 ten minutes later, so they may be temperatures.
+- Which number is which joint is not known yet.
 - The services `/scs_config/read_register` and `write_register` exist here. Neither was called.
 
 The rest of this page has not been tried on our dog.

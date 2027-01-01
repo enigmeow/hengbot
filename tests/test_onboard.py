@@ -4,12 +4,14 @@ import itertools
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 
 from onboard.client import Client
 from onboard.helper import Helper
@@ -431,6 +433,26 @@ class ServiceTest(unittest.TestCase):
         while not mac.trips and time.monotonic() < end:
             time.sleep(0.02)
         return mac
+
+    def test_a_helper_that_dies_while_walking_leaves_no_walking_dog(self):
+        """One walk command can go on until gait/stop. systemd runs ExecStopPost also after a crash."""
+        unit = (Path(__file__).parent.parent / "onboard/sirius-helper.service").read_text()
+        after = re.search(r"^ExecStopPost=/bin/sh -c '(.*)'$", unit, re.M).group(1)
+        after = after.replace("/run/sirius-helper", str(Path(self.path).parent)).replace(":8088/", f":{self.fake.port}/")
+        mac = self.connect()
+        self.assertEqual(mac.prepare().status, DONE)
+        sent = len(self.fake.calls)
+        subprocess.run(["/bin/sh", "-c", after], check=True)
+        self.assertEqual(len(self.fake.calls), sent)  # not walking: nothing to stop
+        threading.Thread(target=lambda: mac.run(WalkBack(1.4)), daemon=True).start()
+        end = time.monotonic() + 8
+        while not self.fake.walking_since and time.monotonic() < end:
+            time.sleep(0.01)
+        self.program.kill()
+        self.program.wait()
+        self.assertTrue(self.fake.walking_since)
+        subprocess.run(["/bin/sh", "-c", after], check=True)
+        self.assertIsNone(self.fake.walking_since)
 
     def test_only_its_owner_can_open_the_socket(self):
         self.assertEqual(os.stat(self.path).st_mode & 0o777, 0o600)

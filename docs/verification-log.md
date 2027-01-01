@@ -342,6 +342,18 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 - Measured joint positions found, see [motors-and-simulation.md](motors-and-simulation.md).
 - Where it stood, the upper rows read 406 to 450 mm, so it would refuse to walk forwards from there.
 
+## 2027-01-01, first step forwards, real dog
+
+- Installed 72d963c at 12:51. Own behaviour had turned the dog and brought it close to the blanket, so the user placed it again.
+- 12:52: sit, stand, lie down, stand, all done and agreed by the webcam, with the joints recorded.
+- 12:55: first `forward`, 0.5 s. **The step went forwards, but the dog ended further back than it began.** In order, from the film, the heading and the distance sensor:
+  - Reset move for 2.7 s, in place.
+  - Then 1.3 s walking backwards, about 20 cm, turning 15 degrees to the right. We had sent one backward command to start the reset, and it went on until our stop.
+  - Then the step: about 0.8 s of leg movement, 3 cm by the picture, 7 cm by the distance sensor, turning 5 degrees to the right.
+  - The session ended itself, because the camera was unsure of the pose and the dog was further right than before.
+- So a walk command does not end by itself. Until now we had relied on that if an answer hangs. Since then, on the pretend dog only: a second thread stops the walk if a round of checks takes over 0.5 s, systemd stops it if the helper dies, and the wait for the reset is 3.2 instead of 4 s.
+- The distance stop never had to act. It still has not been seen working on the real dog.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

@@ -14,7 +14,8 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 - **The distance sensor says `valid` for 2047, which means nothing in range.** Its lower two rows see the floor and jump while the dog sways. A bigger thing in front hides the floor in them.
 - **A walk back of 0.8 s can go about 25 cm** and leave the dog turned, so that the camera check says "unsure". Push it straight by hand, holding the body.
 - **Standing up from a sit is a forward leap,** about 0.14 of the camera picture's width. Repeating it walks the dog off the mat.
-- **The first walk command after a boot can play a reset move** of about 2.8 s instead of walking (`/motor/mode` goes from 0 to 1). It shifts the dog and looks like a walk.
+- **The first walk command after a boot plays a reset move** of about 2.8 s (`/motor/mode` goes from 0 to 1). **Then the dog walks as that command told it, until `/gait/stop`.** One backward command moved it about 20 cm and turned it 15 degrees.
+- **A walk command does not end by itself.** Whatever sends one must stop it even if it hangs or crashes.
 - **A walk stopped 0.8 s after the command may do nothing.** Count from when the legs move.
 - **One tilted reading is not a fall.** Landing jolts do it. Ask for several in a row.
 - A stop can take 2 to 3 s to act.

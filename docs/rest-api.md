@@ -46,7 +46,7 @@ Avoid by default: `/ota/check` hangs for about 30 s while the update server is d
 | `/behavior/random-action` | `{"enabled": false}` | Sent together with pause |
 | `/user/robot-mode` | `{"robot_mode": "ground"}` | `ground` to walk, `desktop` to stay put |
 | `/gait/mode` | `{"mode": "slow"}` | `default`, `slow`, `walk`, `gait` (fast), `precision`, `climb` |
-| `/gait/move/forward` | `{"speed": 0.45}` | Also `backward`, `left`, `right`, `turn-left`, `turn-right`. Resend every 350 ms |
+| `/gait/move/forward` | `{"speed": 0.45}` | Also `backward`, `left`, `right`, `turn-left`, `turn-right`. Owners resend it every 350 ms. **It does not end by itself:** on 2027-01-01 one command walked on for 1.3 s, until `/gait/stop` |
 | `/gait/stop` | `{}` | The only command here that stops walking |
 | `/action/play` | `{"file_path": "/root/material/actions/<file>", "torque": 1500}` | Use a torque suited to the action |
 | `/action/stop` | `{}` | Stops an action, not walking |

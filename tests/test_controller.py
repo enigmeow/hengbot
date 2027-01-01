@@ -21,7 +21,7 @@ class ControllerTest(unittest.TestCase):
         self.assertTrue(self.dog.prepare())
 
     def controller(self):
-        return Controller(self.robot, log=self.log.append, poll=0.01, start_grace=0.2, settle=0.03, takeover=0.2)
+        return Controller(self.robot, log=self.log.append, poll=0.01, start_grace=0.2, settle=0.03, takeover=0.2, reset=0.45)
 
     def do(self, text, wait=True):
         started = self.dog.submit(parse(text)[0])
@@ -266,7 +266,20 @@ class Walking(ControllerTest):
     def test_the_reset_move_does_not_count_as_walking(self):
         self.fake.motor_mode = 0
         self.assertEqual(self.walk().status, DONE)
-        self.assertEqual((self.fake.resets, len(self.fake.walked)), (1, 1))
+        self.assertEqual((self.fake.resets, len(self.fake.walked), self.fake.unsafe), (1, 2, []))
+        self.assertLess(self.fake.walked[0], 0.3)  # the command behind the reset also walks, until it is stopped
+
+    def test_an_answer_that_hangs_stops_the_walk(self):
+        """Without new commands the real dog does not stop by itself."""
+        answer = self.fake.get
+        self.fake.get = lambda path: (path == "transform/status" and self.fake.walking_since and time.sleep(1.5)) or answer(path)
+        for walk in (WalkBack(1), WalkForward(1)):
+            with self.subTest(walk.direction):
+                self.fake.walked.clear()
+                result = self.dog.run(walk, None, STAND)
+                self.assertEqual(result.status, FAILED)
+                self.assertIn("answer", result.reason)
+                self.assertLess(sum(self.fake.walked), 0.9)
 
     def test_tipping_over_ends_it(self):
         self.dog._may_start = lambda *args: setattr(self.fake, "gravity", 0) or True
@@ -395,7 +408,7 @@ class WalkingForward(ControllerTest):
     def test_a_stuck_sensor_that_claims_to_be_fresh_ends_it(self):
         """The age on the real dog is that of the message, found on 2027-01-01. So the pictures must change, too."""
         self.once_walking(lambda: setattr(self.fake, "every", 99))
-        self.stopped_early("same picture", 0.9)
+        self.stopped_early("same picture", 1.05)
 
     def test_refuses_with_a_stuck_sensor_that_claims_to_be_fresh(self):
         self.fake._tof()
@@ -404,7 +417,8 @@ class WalkingForward(ControllerTest):
 
     def test_a_picture_that_comes_late_does_not_end_it(self):
         self.once_walking(lambda: setattr(self.fake, "every", 0.24))
-        self.assertEqual(self.walk(0.8).status, DONE)
+        result = self.walk(0.8)
+        self.assertEqual((result.status, result.reason), (DONE, ""))
 
     def test_refuses_a_picture_older_than_a_step_allows(self):
         self.fake.distance_age = 300
@@ -464,7 +478,7 @@ class WalkingForward(ControllerTest):
             return reset(path, body)
         self.fake.post = post
         self.assertEqual(self.walk().status, REFUSED)
-        self.assertEqual((self.fake.walked, "gait/move/forward" in self.moves()), ([], False))
+        self.assertEqual((len(self.fake.walked), "gait/move/forward" in self.moves(), self.fake.unsafe), (1, False, []))
 
     def test_backwards_does_not_care_what_is_in_front(self):
         self.fake.ahead = 100

@@ -31,8 +31,9 @@ CLOSE = 350  # nor nearer than this, not even once
 LOW = 100  # nor nearer than this in the lower two, which see the floor at 129 and more
 FLOOR = 1000  # the middle of the lowest row must see something nearer than this
 OLD = 200  # ms a message may be old, with the time the answer took
-STUCK = 0.4  # seconds the same picture may stay. New ones came every 0.09 s, 0.24 at worst, and never repeated exactly
+STUCK = 0.5  # seconds the same picture may stay. New ones came every 0.09 s, 0.24 at worst, and never repeated exactly
 STRAY = 0.25  # seconds a single stray picture can stay
+HANGS = 0.5  # seconds one round of checks may take while it walks
 WALK_SPEED = 0.45  # a fraction; owners report 0.10 marches in place and 0.45 walks
 WALK_RESEND = 0.3
 WALK_START = 2.5  # seconds for the legs to start moving; the robot accepts walks it then ignores
@@ -97,13 +98,14 @@ class _Job:
 
 
 class Controller:
-    def __init__(self, robot, log=print, poll=0.1, start_grace=2.0, max_action=90, settle=0.7, takeover=2.0, weigh=1.5, permit=None):
+    def __init__(self, robot, log=print, poll=0.1, start_grace=2.0, max_action=90, settle=0.7, takeover=2.0, weigh=1.5, reset=3.2, permit=None):
         """permit() is asked just before every move, and returns a reason to refuse it, or None."""
         self.permit = permit or (lambda: None)
         self.robot, self.log = robot, log
         self.poll, self.start_grace, self.max_action, self.settle = poll, start_grace, max_action, settle
         self.base, self.torques = "", {}
         self.takeover = takeover  # longer, to catch a slow sway at its turning point
+        self.reset = reset  # seconds for its reset move, which took 2.8 twice. Then it walks until it is stopped
         self.weigh = weigh  # seconds of tilt readings behind one answer, because single ones jump
         self.took_over = False  # we changed its mode or paused its behaviour
         self._picture = None  # the last one of its distance sensor, and since when
@@ -408,7 +410,7 @@ class Controller:
         """Refuse a walk forwards unless the way is free."""
         if isinstance(walk, WalkForward):
             looks, self._picture = [], None
-            for _ in range(6):
+            for _ in range(7):  # longer than STUCK
                 looks.append(self._look_ahead())
                 time.sleep(0.1)
             sure = [why for why, lasting in looks if why and not lasting]
@@ -430,14 +432,14 @@ class Controller:
             if not self.robot.walking_ready():
                 self.log("  Its motors are not in walking mode, so it plays its reset move first.")
                 self.robot.walk("backward", WALK_SPEED)  # never forwards: nobody looks ahead meanwhile
-                cancel.wait(self.start_grace * 2)  # it took 2.8 s, and a stop would interrupt it
+                cancel.wait(self.reset)  # not sooner: a stop would interrupt it
                 self.robot.stop()
                 if not self._may_start("a walk", STAND, cancel):
                     return STOPPED,
                 if not self.robot.walking_ready():
                     raise Refused("Its motors did not change to walking mode")
             self._check_ahead(walk)  # again, because the reset takes seconds
-            reason = self._keep_walking(walk, cancel)
+            reason = self._guarded(walk, cancel)
         finally:
             self._end_walk()
         if cancel.is_set():
@@ -448,12 +450,35 @@ class Controller:
             raise RobotError("The walk did not end in the stand pose")
         return (FAILED, reason + ", so I ended the walk") if reason else (DONE,)
 
+    def _guarded(self, walk, cancel):
+        """_keep_walking, and a second thread that stops the dog if an answer hangs. It would not stop by itself: on
+        2027-01-01 it walked on for 1.3 s after a single command, until gait/stop."""
+        self._round, self._hung, over = time.monotonic(), False, threading.Event()
+
+        def guard():
+            while not over.wait(0.05):
+                if self._hung or time.monotonic() - self._round > HANGS:
+                    self._hung = True  # and no walk command is sent any more
+                    try:
+                        self.robot.stop()
+                    except RobotError:
+                        pass  # again in a moment
+        thread = threading.Thread(target=guard, daemon=True)
+        thread.start()
+        try:
+            return self._keep_walking(walk, cancel)
+        finally:
+            over.set()
+            thread.join(1)
+
     def _keep_walking(self, walk, cancel):
         """Walk for this long once the legs move. Returns why it ended early, or ""."""
         still, began, moving, sent, tipped = self.robot.pose(), time.monotonic(), None, 0, 0
         doubt = None  # since when it has seen something that must last to count
         while not cancel.is_set():
-            now = time.monotonic()
+            self._round = now = time.monotonic()
+            if self._hung:
+                return "An answer took too long"
             late = now - began >= walk.seconds + walk.late
             if moving and (now - moving >= walk.seconds or late):
                 return ""
@@ -464,7 +489,7 @@ class Controller:
                 doubt = (doubt or time.monotonic()) if problem else None
                 if problem and time.monotonic() - doubt >= lasting:
                     return problem
-            if now - sent >= WALK_RESEND:
+            if now - sent >= WALK_RESEND and not self._hung:
                 self.robot.walk(walk.direction, WALK_SPEED)
                 sent = now
             tipped = 0 if self.robot.upright() else tipped + 1

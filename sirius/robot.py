@@ -160,7 +160,7 @@ class Robot:
         self._call("POST", "user/robot-mode", {"robot_mode": mode})
 
     def walk(self, direction, speed):
-        """"forward" or "backward". Lasts about a third of a second, so resend it. Only gait/stop surely ends it."""
+        """"forward" or "backward". Can go on until stop(), or end by itself: resend it, and always stop it."""
         self._call("POST", f"gait/move/{direction}", {"speed": speed})
 
     def play(self, path, torque):
