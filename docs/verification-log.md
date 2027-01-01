@@ -278,6 +278,13 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - A second review of that code found five more problems, each confirmed by a failing test and fixed: a slow distance sensor would have ended sessions, small tilts could add up over sessions without a move, a move during the measurement went unnoticed, one bad tilt reading hid the pose, and a new Mac program with the old helper would have gone on by the pose alone.
 - All tests pass. **Not installed on the dog.** Until then the Mac refuses to go on from a low pose: restart the dog instead. Not known: how much the real tilt drifts while it sits or lies for a long time, whether the motor mode changes by itself, and how long the distance sensor takes to answer.
 
+## 2027-01-01, new helper installed (11:58)
+
+- Version 021c201 copied to `/opt/hengbot` without GitHub, helper restarted, nothing moved. Only our own connection is in its log since this start.
+- 69 reports in 15 s, none with an error, 0.22 s apart, longest gap 0.25 s. Now with tilt, distances and current (-1.35 standing, unplugged).
+- Distance sensor: 5 ms an answer, slowest 31 ms. While the dog moved by itself, single cells changed by 1.3 to 2 m within seconds.
+- While its own behaviour runs, tilt swings by more than 10 degrees. Compare it only at rest.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

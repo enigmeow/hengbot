@@ -28,8 +28,8 @@ Researched 2027-01-01. A plan, nothing built yet. What exists today: [vision-pla
 - About 45 films, all in one room with the same blanket, and 20 logs of the dog's readings, 6 of them with sitting. Too little variety to train or to test a model for other places.
 - **The pose the dog reports is the one it was told to take, not a measurement.** 222 readings in one sit were identical. It cannot show that the dog slipped, was lifted or was turned.
 - **The tilt sensor does measure the body.** In the one session with a stretch it read a lean of about 30 degrees when 29 were commanded (opposite sign). Sitting is commanded at 35 degrees. Lying and standing are both level, so tilt cannot tell those two apart. No sit or lie has been logged with it yet.
-- The 4x4 distance sensor has never been logged in a session. When standing, its last rows gave the shortest distances, probably the floor. If so, they follow the body's height and could tell standing from lying.
-- The vendor says the motors have position encoders. REST does not offer the values. Whether a ROS topic on the dog does is not known.
+- The 4x4 distance sensor answers in about 5 ms, 31 ms at worst (30 requests on the dog). It has never been logged in a session with moves. When standing, its last rows gave the shortest distances, probably the floor. If so, they follow the body's height and could tell standing from lying.
+- The vendor says the motors have position encoders. Neither REST nor any ROS topic offers the values.
 - `vision/markers.py` finds printed markers and measures height and tilt. Tested on drawn scenes only, and only for side views with the head left: it is flat 2D arithmetic.
 - Today's check names a pose only side-on, head left, at one distance. It cannot label other views.
 
@@ -37,13 +37,13 @@ Researched 2027-01-01. A plan, nothing built yet. What exists today: [vision-pla
 
 Simplest first. A trained model is now the last resort, not the start.
 
-**0. Close gaps in our own code.** *Written and tested on the pretend dog 2027-01-01, not installed on the dog.* `Controller.resume` (standing up without a restart) compares only the commanded pose, plus "not tipped more than about 66 degrees".
+**0. Close gaps in our own code.** *Installed on the dog 2027-01-01; the refusals are tested on the pretend dog only.* `Controller.resume` (standing up without a restart) compares only the commanded pose, plus "not tipped more than about 66 degrees".
 - Save the measured direction of gravity with the pose and compare it, as a median over 1 to 2 s, limit about 5 degrees. Single readings were up to 7 degrees off in tilt and 10 in roll while the dog swayed.
 - Save and compare robot mode and motor mode too. Whether its own behaviour is still paused cannot be read.
 - The helper resumes for any program that says "prepare". Make it something the program must ask for, so that only `tools/watched_session.py`, which asks the camera first, gets it.
 - A dog moved or turned while level still passes. So: if anyone handled the dog, restart it instead. A person stays beside it.
 
-**1. Ask the dog's own sensors.** Add tilt, distance sensor and battery current to what the helper reports so that every session logs them (*written, not installed on the dog*). Then one watched session of stand, sit, lie, stand. Also look on the dog, only reading, for measured leg positions. Question: can the dog tell its three poses without any camera?
+**1. Ask the dog's own sensors.** Add tilt, distance sensor and battery current to what the helper reports so that every session logs them (*installed 2027-01-01*). Then one watched session of stand, sit, lie, stand. No ROS topic on the dog carries measured leg positions (looked 2027-01-01). Question: can the dog tell its three poses without any camera?
 
 **2. Printed markers,** side views first. No training, no empty photo, any background, and a hidden marker means "unsure".
 - Size: the smooth strip on its side is about 50 x 20 mm and curved. So 0.5 to 0.75 inch, not 40 mm. See the table.
