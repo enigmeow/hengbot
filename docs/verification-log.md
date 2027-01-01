@@ -261,6 +261,14 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - The film did not end by itself, because it waited for a dog that stands still. Its moves of its own make that rare.
 - The blanket moved when the dog was pushed against it, and the camera check then said "unsure" for a dog standing in a good place. A new picture of the empty mat is needed after that.
 
+## 2027-01-01, standing up without a restart, and a film from both cameras
+
+- At 10:31 and 10:38 the session ended after the first sit, because the camera check was too strict: it asked for a slope of 48° and a fixed height, and the sits had 46° and, farther away, less height. Now only slope and shape count. 153 of 153 pictures of sitting are named right, and nothing else is called sitting.
+- **At 10:54 the dog stood up from sitting without a restart,** 16 minutes after the session that left it there. That first time the note of its pose was written by hand from the recording, because the old helper did not keep one. Nothing was sent before the move.
+- In the same session: sit, stand, lie down, stand, all done, filmed by the webcam and by the dog, side by side and in step. The helper then wrote its own note.
+- The last camera check said "unsure", rightly: the blanket behind the dog had slid down while the dog lay still.
+- Not tested yet: standing up from lying, and a real refusal.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
