@@ -29,14 +29,14 @@ The dog's clock can be years wrong for the first minutes after a boot, because i
 
 ## Quiet radio during a session
 
-**Written and tested with the pretend dog only. Not installed on the dog yet.**
+Installed 2026-12-31 and tested on the dog standing still, not yet in a session with moves.
 
 Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md](gotchas.md)). While `tools/watched_session.py --onboard` runs, the service `sirius-quiet` (`onboard/quiet.py`, as root) pauses both and keeps Bluetooth off.
 
 - Meanwhile the Bluetooth controller does not work, and Wi-Fi setup from the phone app probably does not either.
-- It ends with the session, or 45 s after the last sign of life from the Mac, or after an hour. systemd then wakes both programs and switches Bluetooth on, even if our script was killed.
+- It ends with the session, or when the Mac goes quiet, or after an hour. Usually the helper notices first, after 10 s; otherwise it runs out after 45 s. systemd then wakes both programs and switches Bluetooth on, even if our script was killed.
 - It never starts at boot, so a restart also gives the normal state. No vendor file is changed.
-- If it cannot start, the session says so and goes on.
+- If it cannot start, the session says so and goes on. If it ends early, for example after the hour, the session is not told.
 - Back to normal by hand: `systemctl stop sirius-quiet`. Check: `systemctl status sirius-quiet`.
 - Install: copy `onboard/sirius-quiet.service` to `/etc/systemd/system/`, then `systemctl daemon-reload`. Do not enable it.
 

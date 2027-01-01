@@ -10,7 +10,7 @@ Written 2026-12-31, after a day of moving the dog, watching it and hunting for t
 | The dog's computer does not freeze | Sure | Its own log and local API kept going during silences |
 | `network_config_node` causes the regular Wi-Fi scans | Sure | They stopped when it was paused and returned when it woke |
 | A scan makes the dog unreachable | Fairly sure | Every scan recorded in the first long runs came with a silence |
-| Endless Bluetooth searching causes much of the rest | Fairly sure | Pausing only the network program left 2.4 silences a minute; adding Bluetooth left 0.4. One run |
+| Endless Bluetooth searching causes much of the rest | Fairly sure | Pausing only the network program left 2.4 silences a minute; adding Bluetooth left 0.4. A second run of both agreed, less cleanly |
 | The two silences left come from scans on the hotspot's interface | Likely | Both ended at such a scan. Not tested |
 | Busy traffic holds scans off | Likely | Hardly any silences in busy tests, many in quiet ones. The mechanism is not known |
 | Why the dog sometimes drops off and rejoins the Wi-Fi | Not known | |

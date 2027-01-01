@@ -193,6 +193,19 @@ Access point tie removed first. `network_config_node` and `bluetooth_controller_
 - Not known: how much Bluetooth causes alone. One run only; repeat it in the next real session, unplugged and moving.
 - Wi-Fi power saving was found on again, at an unknown time, so runs from different hours do not compare strictly.
 
+### The quiet radio service on the dog
+
+`sirius-quiet` at f781403, dog standing still and plugged in. Nothing moved.
+
+| Test | Result |
+|---|---|
+| Normal session | Quiet during it, normal after it |
+| `kill -9` of the script | Restored within 4 s |
+| Mac's program frozen | Restored within 30 s, because the helper hung up first |
+| No renewal at all | Restored after 48 s |
+
+Second measurement, Mac's pings every 5 s, missed or over 1 s late: 9 of 60 before, 3 of 60 quiet (none missed, slowest 3.2 s), 18 of 62 after. So the gain is repeatable, but the quiet part was not free of silences this time.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
