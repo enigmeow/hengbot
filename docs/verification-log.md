@@ -253,6 +253,14 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - Bluetooth is still switched on and discoverable, but no longer searches.
 - Moves at 08:51 through the helper: sit and stand done, camera and dog agreed. Lie down was carried out properly too, but the camera said "unsure" and the session stopped itself as designed. The dog stood much closer to the camera than before and turned towards it: lying, it was 0.54 of the picture high instead of 0.36. The limits in `vision/pose.py` only fit the farther spot. Checked again on the saved film, the lying dog was even named "standing", so the camera alone must never decide. Back at the farther spot, the camera named it "lying" at once (0.33 high). It could not be made to stand again, because a session only starts from standing; nothing was sent, and it stayed lying.
 
+## 2027-01-01, filmed restart with time from Cloudflare only
+
+- Restart at 10:18 while lying, on battery, filmed with `tools/watched_reboot.py`. It held its pose the whole time and got up by itself 70 s after the restart was asked for, in one move of about 4 s, without sliding. After that it moved by itself every 20 to 25 s.
+- Network: gone 36 s after the restart was asked for, back after 64 s.
+- The clock was corrected once, 30.5 s after the start, and did not jump to 2030. The vendor's script was satisfied after 0.07 s by the stand-in for `ntpdate`.
+- The film did not end by itself, because it waited for a dog that stands still. Its moves of its own make that rare.
+- The blanket moved when the dog was pushed against it, and the camera check then said "unsure" for a dog standing in a good place. A new picture of the empty mat is needed after that.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
