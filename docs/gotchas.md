@@ -23,7 +23,7 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 
 ## Connection
 
-- **The link goes silent for 4 to 5 s now and then.** Cause unknown. Wi-Fi scans were no slower, so probably not those. Wi-Fi power saving is on and has not been tested. Do anything time-critical on the dog, through the helper ([onboard.md](onboard.md)).
+- **The link goes silent for 4 to 5 s now and then.** Cause unknown. Wi-Fi scans were no slower, so probably not those. Ten minutes of taking turns with Wi-Fi power saving on and off gave no silence either way, so that test settled nothing. All silences so far came during sessions with the camera and the dog taken over, none in quiet measurements. Do anything time-critical on the dog, through the helper ([onboard.md](onboard.md)).
 - During a session ask only the helper, not the API over Wi-Fi.
 - Each SSH login takes 4 to 9 s because it loads the ROS setup. Log in once and keep it open.
 - A VPN can take over the route. See [connect.md](connect.md).

@@ -149,6 +149,10 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - Two more requests over the direct Wi-Fi route timed out after 4 s. The session now asks only the helper.
 - The empty-mat picture is out of date. The camera wavered between standing and unsure for about 24 s before that session could start. With a new picture taken at 17:42, the same video went from 319 unsure pictures of 1128 to 19. Take a new one whenever the background has been touched.
 
+## 2026-12-31, Claude Code on the dog
+
+- Claude Code 2.1.358 installed for a separate user `claude` without admin rights, with its own checkout in `/home/claude/hengbot`. It starts; nobody has logged in to it yet. For development and diagnostics, not for moving the dog. The simulated-dog tests are very slow there: 7 took 40 s while it was installing.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
@@ -162,7 +166,7 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 
 ## Next steps
 
-1. Find the cause of the 4 to 5 s silences. First idea: turn off the dog's Wi-Fi power saving until its next restart and measure.
+1. Find the cause of the 4 to 5 s silences. Power saving on and off in turns (4 times 150 s, 17:52 to 18:03) gave no silence over 1.1 s either way. Next: log both sides during a real session, since all silences came then.
 2. Repeat the four-move session and the walk on other days: each has worked only once or twice.
 3. Check fall detection, by camera and by the dog's tilt sensor. It has never seen a real fall.
 4. Connect voice (`sirius talk`) to the helper instead of the API over Wi-Fi.
