@@ -27,9 +27,17 @@ def start_quiet():
 
 
 def main(path="/run/sirius-helper/helper.sock", hush=False):
+    try:
+        # First, because the helper hangs up on a connection that stays silent for 10 s.
+        join(path, hush and start_quiet())
+    finally:
+        if hush:
+            subprocess.run(["systemctl", "stop", "--no-block", "sirius-quiet"], capture_output=True, timeout=10)
+
+
+def join(path, hushed):
     link = socket.socket(socket.AF_UNIX)
     link.connect(path)
-    hushed = hush and start_quiet()
 
     def inward():
         last = time.monotonic()
@@ -44,12 +52,8 @@ def main(path="/run/sirius-helper/helper.sock", hush=False):
         link.shutdown(socket.SHUT_WR)
 
     threading.Thread(target=inward, daemon=True).start()
-    try:
-        while data := link.recv(65536):
-            os.write(1, data)
-    finally:
-        if hush:
-            subprocess.run(["systemctl", "stop", "--no-block", "sirius-quiet"], capture_output=True, timeout=10)
+    while data := link.recv(65536):
+        os.write(1, data)
 
 
 if __name__ == "__main__":

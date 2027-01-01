@@ -86,10 +86,14 @@ def restore():
                 os.kill(pid, signal.SIGCONT)
             except OSError as exc:
                 failed.append(f"{program}: {exc}")
-    try:
-        bluetooth("up")
-    except (OSError, subprocess.SubprocessError) as exc:
-        failed.append(f"Bluetooth: {exc}")
+    for last in (False, True):
+        try:
+            bluetooth("up")
+            break
+        except (OSError, subprocess.SubprocessError) as exc:
+            if last:
+                failed.append(f"Bluetooth: {exc}")
+            time.sleep(1)
     print("back to normal" if not failed else f"NOT all back to normal: {failed}", flush=True)
     return bool(failed)
 

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from onboard import quiet
+from onboard import bridge, quiet
 
 NET, BLUE = quiet.PROGRAMS
 REAL = {
@@ -87,6 +87,19 @@ class Quiet(unittest.TestCase):
         self.assertTrue(quiet.restore())
         self.assertEqual(self.did, [11, 13, "up"])
 
+    def test_restore_tries_bluetooth_twice(self):
+        def fails(times):
+            left = iter([True] * times + [False])
+
+            def bluetooth(want):
+                if next(left):
+                    raise subprocess.CalledProcessError(1, "hciconfig")
+            return bluetooth
+        self.patch(quiet, "bluetooth", fails(1))
+        self.assertFalse(quiet.restore())
+        self.patch(quiet, "bluetooth", fails(2))
+        self.assertTrue(quiet.restore())
+
     def test_a_renewal_runs_out(self):
         self.assertFalse(quiet.renewed())
         quiet.renew()
@@ -136,6 +149,14 @@ class Bridge(unittest.TestCase):
         lines, _ = self.session(1, "--quiet")
         self.assertIn("could not quiet the radio, going on without: nope", lines[0])
         self.assertEqual(lines[1:], ["hello"])
+
+    def test_radio_is_quiet_before_the_helper_is_called_and_restored_if_that_fails(self):
+        did = []
+        with mock.patch.object(bridge, "start_quiet", lambda: did.append("quiet") or True), \
+                mock.patch.object(bridge.subprocess, "run", lambda args, **_: did.append(args[1])), \
+                self.assertRaises(OSError):
+            bridge.main("/nowhere/socket", hush=True)
+        self.assertEqual(did, ["quiet", "stop"])
 
     def test_leaves_the_radio_alone_unless_asked(self):
         self.assertEqual(self.session(0), (["hello"], []))
