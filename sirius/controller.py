@@ -99,7 +99,7 @@ class Controller:
         if not (self.ready and self._settled(timeout=5) and self.robot.upright()):
             return None
         now = self._stance()
-        return now if identify(now["pose"]) else None
+        return now if now and identify(now["pose"]) else None
 
     def resume(self, left):
         """Go on after our last session, which left the dog sitting or lying as rest() said.
@@ -120,9 +120,8 @@ class Controller:
 
     def _changed(self, left):
         """What is different from rest()'s answer, or None."""
-        if not self._settled(quiet=self.takeover):
+        if not self._settled(quiet=self.takeover) or not (now := self._stance()):
             return "it does not keep still"
-        now = self._stance()
         if identify(left.get("pose") or {}) is None or moved(left["pose"], now["pose"]):
             return "its pose"
         if not left.get("gravity"):
@@ -132,12 +131,14 @@ class Controller:
         return next((f"its {name} mode" for name in ("robot", "motor") if left.get(name) != now[name]), None)
 
     def _stance(self):
-        felt, end = [], time.monotonic() + self.weigh
-        while time.monotonic() < end or not felt:
+        """Measure for a moment how it rests. None if it moved meanwhile."""
+        felt, pose, end = [], self.robot.pose(), time.monotonic() + self.weigh
+        while time.monotonic() < end or len(felt) < 5:
             felt.append(self.robot.gravity())
+            if self.robot.playing() or moved(pose, self.robot.pose()):
+                return None
             time.sleep(self.poll)
-        return {"gravity": [median(axis) for axis in zip(*felt)], "robot": self.robot.mode(), "motor": self.robot.motor_mode(),
-                "pose": self.robot.pose()}  # the pose last, to notice a move meanwhile
+        return {"pose": pose, "gravity": [median(axis) for axis in zip(*felt)], "robot": self.robot.mode(), "motor": self.robot.motor_mode()}
 
     def prepare(self):
         """Take over from the robot's own behaviour. Returns False, having sent nothing, if it can't."""

@@ -34,6 +34,7 @@ from .quiet import find
 
 QUIET = 1.0  # seconds without a fresh beat before new moves are refused
 SILENT = 10.0  # seconds without any message before a dead connection is dropped
+SLOW = 0.5  # seconds for an answer from the distance sensor, before we stop asking for it
 LATE = 1.0  # commands that took this much longer than usual to arrive are refused
 BY_NAME = {c.name: c for c in COMMANDS}
 BEHAVIOUR = "/robot_behavior_controller_node"
@@ -52,6 +53,8 @@ class Helper:
     def __init__(self, robot, source, sink, left=None, behaviour=behaviour, **timing):
         """left: a file to remember in how a session left the dog."""
         self.left, self.behaviour = left and Path(left), behaviour
+        self.going_on = None  # the note we went on from, until the first move
+        self.distances = None
         self.robot, self.source, self.sink = robot, source, sink
         self.out, self.jobs = queue.Queue(200), queue.Queue()
         self.finished = 0  # moves done, so the Mac can tell a new pose from an old one
@@ -91,9 +94,9 @@ class Helper:
                 return
 
     def _watch(self):
-        battery, asked, feels = None, 0, True
+        battery, asked = None, 0
         while not self.ended.wait(0.2):
-            state = {"beat": self.beat, "finished": self.finished}  # before reading the pose
+            state = {"beat": self.beat, "finished": self.finished, "distances": self.distances}  # before reading the pose
             try:
                 pose = self.robot.pose()
                 gravity = self.robot.gravity()
@@ -104,11 +107,18 @@ class Helper:
                 state |= battery or {}
             except (RobotError, KeyError, TypeError, ValueError) as exc:
                 state["error"] = str(exc)
-            try:  # only for the record, so it must not get in the way of a move
-                state["distances"] = self.robot.distances() if feels else None
-            except (RobotError, KeyError, TypeError, ValueError):
-                state["distances"], feels = None, False  # not asked again in this session
             self.send({"state": state}, optional=True)
+
+    def _feel(self):
+        """The distance sensor, only for the record. Apart from the rest, so that a slow answer delays nothing."""
+        began = time.monotonic()
+        while time.monotonic() - began < SLOW and not self.ended.wait(0.2):
+            began = time.monotonic()
+            try:
+                self.distances = self.robot.distances()
+            except (RobotError, KeyError, TypeError, ValueError):
+                break
+        self.distances = None  # not asked again in this session
 
     def _work(self):
         while (job := self.jobs.get()) is not None:
@@ -118,6 +128,8 @@ class Helper:
             except (RobotError, KeyError, TypeError) as exc:
                 result = Result(FAILED, str(exc))
             self.finished += 1
+            if result.completed or result.status not in (DONE, REFUSED):
+                self.going_on = None  # it moved, or may have
             self.send({"id": message.get("id"), "status": result.status, "reason": result.reason,
                        "completed": list(result.completed), "finished": self.finished})
 
@@ -150,7 +162,9 @@ class Helper:
             left = None
         self._forget()  # one try: if the dog has changed, its own behaviour may be awake
         if left and left["behaviour"] and left["behaviour"] == self.behaviour():
-            return self.controller.resume(left)
+            ready = self.controller.resume(left)
+            self.going_on = left if ready else None
+            return ready
         return self.controller.prepare()  # refuses, and says why
 
     def _forget(self):
@@ -160,7 +174,9 @@ class Helper:
     def _remember(self):
         """If this session had the dog and it rests in a pose we know, let the next one go on from there."""
         try:
-            if self.left and (rest := self.controller.rest()):
+            if self.going_on:  # nothing moved: keep what we compared with, so that small changes can't add up
+                self.left.write_text(json.dumps(self.going_on))
+            elif self.left and (rest := self.controller.rest()):
                 self.left.write_text(json.dumps({**rest, "behaviour": self.behaviour()}))
         except (RobotError, OSError, KeyError, TypeError) as exc:
             print(f"could not remember the pose: {exc!r}", file=sys.stderr, flush=True)
@@ -190,8 +206,8 @@ class Helper:
 
     def run(self):
         writer, worker = threading.Thread(target=self._write, daemon=True), threading.Thread(target=self._work, daemon=True)
-        watcher = threading.Thread(target=self._watch, daemon=True)
-        for thread in (writer, worker, watcher):
+        watcher, feeler = threading.Thread(target=self._watch, daemon=True), threading.Thread(target=self._feel, daemon=True)
+        for thread in (writer, worker, watcher, feeler):
             thread.start()
         self.send({"log": "helper ready"})
         try:

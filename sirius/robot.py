@@ -104,11 +104,12 @@ class Robot:
 
     def gravity(self):
         """[x, y, z], measured. About [0, 0, 10] when level. Single readings jump by several degrees."""
-        felt = self.imu()["linear_acceleration"]
-        felt = [felt[axis] for axis in "xyz"]
-        if not all(map(math.isfinite, felt)):
-            raise RobotError("sensor/imu: the tilt is not a number")
-        return felt
+        for _ in range(2):  # one bad reading should not end a session
+            felt = self.imu()["linear_acceleration"]
+            felt = [felt[axis] for axis in "xyz"]
+            if all(map(math.isfinite, felt)):
+                return felt
+        raise RobotError("sensor/imu: the tilt is not a number")
 
     def distances(self):
         """Its 4x4 distance sensor: 4 rows of 4 in mm, None where it has no valid reading."""

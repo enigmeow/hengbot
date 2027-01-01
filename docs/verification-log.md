@@ -275,7 +275,8 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - Now it also compares the measured tilt and both modes, and a program has to ask for it. A tilt that is not a number stops it too.
 - The helper also reports tilt, the 4x4 distance sensor and the battery current, so that every session records them.
 - In the two old logs with tilt (245 readings, dog swaying), measured and commanded pitch differed by 0.5 and 1.6 degrees on average, single readings by up to 6.7, roll by up to 10.
-- All tests pass. **Not installed on the dog.** Not known: how much the real tilt drifts while it sits or lies for a long time, whether the motor mode changes by itself, and how long the distance sensor takes to answer.
+- A second review of that code found five more problems, each confirmed by a failing test and fixed: a slow distance sensor would have ended sessions, small tilts could add up over sessions without a move, a move during the measurement went unnoticed, one bad tilt reading hid the pose, and a new Mac program with the old helper would have gone on by the pose alone.
+- All tests pass. **Not installed on the dog.** Until then the Mac refuses to go on from a low pose: restart the dog instead. Not known: how much the real tilt drifts while it sits or lies for a long time, whether the motor mode changes by itself, and how long the distance sensor takes to answer.
 
 ## Open questions
 

@@ -14,7 +14,7 @@ import unittest
 from onboard.client import Client
 from onboard.helper import Helper
 from sirius.commands import TRANSITIONS, parse
-from sirius.controller import DONE, REFUSED, WalkBack
+from sirius.controller import DONE, REFUSED, Controller, WalkBack
 from sirius.fake import FakeRobot
 from sirius.robot import Robot
 from sirius.watched import SEEN_AS, Watched
@@ -169,6 +169,24 @@ class OnboardTest(unittest.TestCase):
         self.assertEqual((self.mac.state()["distances"], len(asked)), (None, 1))
         self.assertEqual((self.mac.prepare().status, self.sit().status), (DONE, DONE))
 
+    def test_a_slow_distance_sensor_delays_nothing_and_is_not_asked_again(self):
+        asked = []
+        self.fake.fault = lambda path: path == "sensor/tof" and (asked.append(path) or time.sleep(1.5))
+        end, oldest = time.monotonic() + 2.5, 0
+        while time.monotonic() < end:
+            oldest = max(oldest, time.monotonic() - self.mac._state_at)
+            time.sleep(0.02)
+        self.assertLess(oldest, 0.6)  # Client.state() calls anything older no answer
+        self.assertEqual((self.mac.state()["distances"], len(asked)), (None, 1))
+
+    def test_one_bad_tilt_reading_does_not_hide_the_pose(self):
+        good, bad = self.fake._imu, {"linear_acceleration": {"x": math.nan, "y": 0, "z": 8}}
+        readings = itertools.count()
+        self.fake._imu = lambda: good() if next(readings) % 3 else bad
+        for _ in range(40):
+            self.mac.state()
+            time.sleep(0.03)
+
     def test_runs_as_a_program(self):
         done = subprocess.run([sys.executable, "-m", "onboard.helper", "--port", str(self.fake.port)], input=json.dumps({"beat": 1, "at": 0}) + "\n",
                               capture_output=True, text=True, timeout=20)
@@ -260,6 +278,50 @@ class GoingOn(unittest.TestCase):
                 self.session("sit")
                 self.fake.lean = lambda: math.radians(degrees)
                 self.refused()
+
+    def test_the_limit_is_5_degrees(self):
+        self.session("sit")
+        self.fake.lean = lambda: math.radians(4)
+        self.assertEqual(self.session("stand", "sit"), [DONE, DONE, DONE])  # noted again, now at 4
+        self.fake.lean = lambda: math.radians(10)
+        self.refused()
+
+    def test_sessions_without_a_move_do_not_shift_what_it_is_compared_with(self):
+        self.session("sit")
+        for degrees in (3, 4):
+            self.fake.lean = lambda: math.radians(degrees)
+            self.assertEqual(self.session(), [DONE])
+        self.fake.lean = lambda: math.radians(7)
+        self.refused()
+
+    def test_refuses_a_move_that_comes_back_while_the_tilt_is_measured(self):
+        def controller():
+            return Controller(Robot("127.0.0.1", self.fake.port), lambda text: None, poll=0.02, settle=0.1, takeover=0.2, start_grace=0.5, weigh=0.4)
+        first, second, readings = controller(), controller(), itertools.count(1)
+        first.prepare()
+        self.assertEqual(first.run(parse("sit")[0]).status, DONE)
+        left, measure = first.rest(), second.robot.gravity
+
+        def gravity():  # the first reading is the check for a fallen dog, before the tilt is measured
+            n = next(readings)
+            self.fake.idle_pose = lambda pose: pose | {"body tran_z": pose["body tran_z"] + 4 * (n in (3, 4))}
+            return measure()
+        second.robot.gravity = gravity
+        self.assertFalse(second.resume(left))
+
+    def test_the_mac_refuses_if_the_helper_is_too_old_to_compare_the_tilt(self):
+        from_read, from_write = os.pipe()
+        source, helper, sent = os.fdopen(from_read), os.fdopen(from_write, "w"), io.StringIO()
+        self.addCleanup(source.close)
+        self.addCleanup(helper.close)
+        mac = Client(source, sent, lambda text: None)
+        self.fake.put(SIT)
+        helper.write(json.dumps({"state": {"beat": 1, "finished": 0, "pose": self.fake.pose()}}) + "\n")
+        helper.flush()
+        time.sleep(0.1)
+        mac._ask = lambda timeout, **message: self.fail("it asked the old helper, which would go on by the pose alone")
+        self.assertEqual(mac.prepare(resume=True).status, REFUSED)
+        mac.close()
 
     def test_a_tilt_that_is_not_a_number_moves_nothing(self):
         self.session("sit")

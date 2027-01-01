@@ -4,7 +4,7 @@ import json
 import threading
 import time
 
-from sirius.controller import FAILED, Result, WalkBack
+from sirius.controller import FAILED, REFUSED, STANDING_HEIGHT, Result, WalkBack
 from sirius.robot import Unreachable
 
 
@@ -104,6 +104,12 @@ class Client:
     def prepare(self, resume=False):
         """resume: if the dog sits or lies as our last session left it, go on from there. Only for a program that has
         also looked at the dog, because the dog cannot tell if it was moved or turned while level."""
+        try:
+            state = self.state()
+        except Unreachable as exc:
+            return Result(FAILED, str(exc))
+        if "gravity" not in state and state["pose"]["body tran_z"] < STANDING_HEIGHT:
+            return Result(REFUSED, "The helper on the dog is too old to check how the dog rests. Update it, or restart the dog")
         return self._ask(40, do="prepare", resume=resume)
 
     def run(self, commands, epoch=None, expected=None):

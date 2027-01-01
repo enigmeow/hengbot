@@ -47,7 +47,12 @@ When a session ends, the helper notes how the dog rests and which run of the ven
 
 - the pose it was told to hold differs by more than 1 mm or 0.02 rad, or the dog does not keep still for 2 s
 - its *measured* tilt differs by more than 5 degrees (median over 1.5 s). The 5 degrees are a first guess
+- it moves at all while the tilt is measured
 - its robot mode or motor mode is not the same
+- the helper on the dog is older than this check (the Mac refuses then)
+
+A session that goes on but moves nothing leaves the note as it was, so that small changes cannot add up. It also refuses if:
+
 - the vendor's behaviour program was started again, because then it is no longer paused
 - the battery, the leg temperatures or the balance are not good enough to move
 - the last session did not have the dog, or the dog was restarted
