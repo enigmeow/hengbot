@@ -36,6 +36,7 @@ Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md]
 - Meanwhile the Bluetooth controller does not work, and Wi-Fi setup from the phone app probably does not either.
 - It ends with the session, or when the Mac goes quiet, or after an hour. Usually the helper notices first, after 10 s; otherwise it runs out after 45 s. systemd then wakes both programs and switches Bluetooth on, even if our script was killed.
 - It never starts at boot, so a restart also gives the normal state. No vendor file is changed.
+- About every 2 minutes a gap of 2 to 4 s remains, from scans on `wlan1`. `nmcli dev set wlan1 managed no` might remove it; not tried.
 - If it cannot start, the session says so and goes on. If it ends early, for example after the hour, the session is not told.
 - Back to normal by hand: `systemctl stop sirius-quiet`. Check: `systemctl status sirius-quiet`.
 - Install: copy `onboard/sirius-quiet.service` to `/etc/systemd/system/`, then `systemctl daemon-reload`. Do not enable it.

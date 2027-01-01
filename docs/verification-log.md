@@ -206,6 +206,17 @@ Access point tie removed first. `network_config_node` and `bluetooth_controller_
 
 Second measurement, Mac's pings every 5 s, missed or over 1 s late: 9 of 60 before, 3 of 60 quiet (none missed, slowest 3.2 s), 18 of 62 after. So the gain is repeatable, but the quiet part was not free of silences this time.
 
+The same run measured on the dog, one ping to the router every 2 s, 30 s after each switch left out:
+
+| | Before, 4.8 min | Quiet, 4.6 min | After, 5.6 min |
+|---|---|---|---|
+| Silences a minute | 3.1 | 0.4 | 2.7 |
+| Share of time silent | 17% | 2% | 16% |
+| wlan0 scans | 8 | 0 | 5 |
+
+- In both quiet runs, every silence left ended within about a second of a scan on `wlan1`. In this run they came every 2 minutes and lasted 2 to 4 s.
+- Not tested: moves while quiet, a quiet time much over 5 minutes, and the one-hour limit.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
