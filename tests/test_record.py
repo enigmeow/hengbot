@@ -83,7 +83,7 @@ class RecordTest(unittest.TestCase):
             near.white_at = dog.white_at = time.time() + 1
         record(self.folder, 2.5, near.source, self.robot, dog.source, self.log.append, begun)
         left, right = self.flashes(combine(self.folder, 0))
-        return right - left
+        return round(right - left, 3)  # whole pictures: 3 of them are 0.1 s, not a bit more
 
     def flashes(self, path):
         """Seconds until the left and the right half turn white."""

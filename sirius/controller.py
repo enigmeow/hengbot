@@ -72,10 +72,8 @@ class Controller:
         self._cancel = threading.Event()
         self._job = None
 
-    def prepare(self):
-        """Take over from the robot's own behaviour. Returns False, having sent nothing, if it can't."""
-        self.ready = False
-        self.base, self.torques = self.robot.actions()
+    def fit(self):
+        """Is the dog able to move at all? Only reads."""
         try:  # before sending anything: pausing it would also pause the lie-down it does itself on low battery
             self._check_battery()
             self._check_legs()
@@ -84,6 +82,31 @@ class Controller:
             return False
         if not self.robot.upright():
             self.log("The dog is not upright. " + HELP)
+            return False
+        return True
+
+    def resume(self, left):
+        """Go on after our last session, which left the dog sitting or lying in the pose `left`.
+
+        Sends nothing, because taking over again could set off the robot's own reset. Returns False if the dog is
+        not exactly as we left it: then its own behaviour may be awake, or someone has moved it.
+        """
+        self.ready = False
+        self.base, self.torques = self.robot.actions()
+        if not self.fit():
+            return False
+        if identify(left) is None or moved(left, self.robot.pose()) or not self._settled(quiet=self.takeover) \
+                or moved(left, self.robot.pose()):
+            self.log("The dog is not as we left it, so I won't move it. " + HELP)
+            return False
+        self.took_over = self.ready = True
+        return True
+
+    def prepare(self):
+        """Take over from the robot's own behaviour. Returns False, having sent nothing, if it can't."""
+        self.ready = False
+        self.base, self.torques = self.robot.actions()
+        if not self.fit():
             return False
         if self.robot.pose()["body tran_z"] < STANDING_HEIGHT:
             # It may be sitting or lying from our last session, or acting on its own: we can't tell.

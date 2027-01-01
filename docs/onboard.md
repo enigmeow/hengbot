@@ -41,6 +41,17 @@ Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md]
 - Back to normal by hand: `systemctl stop sirius-quiet`. Check: `systemctl status sirius-quiet`.
 - Install: copy `onboard/sirius-quiet.service` to `/etc/systemd/system/`, then `systemctl daemon-reload`. Do not enable it.
 
+## Standing up after an interrupted session
+
+When a session ends, the helper notes the dog's pose and which run of the vendor's behaviour program is going, in `/run/sirius-helper/left.json`. If the dog then sits or lies, the next session goes on from there without taking over again, so nothing can set off the vendor's reset. It refuses, and sends nothing, if:
+
+- the pose differs by more than 1 mm or 0.02 rad, or the dog does not keep still for 2 s
+- the vendor's behaviour program was started again, because then it is no longer paused
+- the battery, the leg temperatures or the balance are not good enough to move
+- the last session did not have the dog, or the dog was restarted
+
+After a refusal for a changed pose the note is gone, and only a restart helps. Do not use the app or the control panel in between: they can wake the dog's own behaviour.
+
 ## Starting without some vendor programs
 
 **In use since the restart on 2027-01-01 at 08:37.** Exactly the ten are gone, the other 23 run, and the dog stood in a pose we know.

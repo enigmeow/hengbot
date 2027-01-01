@@ -5,7 +5,8 @@
 
 Messages are one JSON object a line. It opens no network port: the Mac reaches the socket through
 an SSH login (onboard/bridge.py). With nobody connected it asks the robot nothing and moves nothing,
-and each connection has to take over the dog again. Standard library only, Python 3.10.
+and each connection has to take over the dog again. If the last one left the dog sitting or lying, the next
+may go on from there, but only if nothing has changed since (Helper._take_over). Standard library only, Python 3.10.
 
 In:  {"beat": n, "at": t}   several times a second, t from the sender's clock
      {"id": n, "at": t, "do": "prepare"}   {"id": n, "at": t, "do": "run", "command": name, "expected": posture}
@@ -21,20 +22,35 @@ import socket
 import sys
 import threading
 import time
+from pathlib import Path
 
 from sirius.commands import COMMANDS
-from sirius.controller import DONE, FAILED, REFUSED, Controller, Result, WalkBack
+from sirius.controller import DONE, FAILED, REFUSED, STANDING_HEIGHT, Controller, Result, WalkBack
 from sirius.poses import identify
 from sirius.robot import Robot, RobotError
+
+from .quiet import find
 
 QUIET = 1.0  # seconds without a fresh beat before new moves are refused
 SILENT = 10.0  # seconds without any message before a dead connection is dropped
 LATE = 1.0  # commands that took this much longer than usual to arrive are refused
 BY_NAME = {c.name: c for c in COMMANDS}
+BEHAVIOUR = "/robot_behavior_controller_node"
+
+
+def behaviour():
+    """Which run of the vendor's behaviour program this is, or None. A new one would not be paused any more."""
+    try:
+        pid, = find(BEHAVIOUR)
+        return f"{pid} {Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[19]}"  # when it started
+    except (ValueError, OSError, IndexError):
+        return None
 
 
 class Helper:
-    def __init__(self, robot, source, sink, **timing):
+    def __init__(self, robot, source, sink, left=None, behaviour=behaviour, **timing):
+        """left: a file to remember in how a session left the dog."""
+        self.left, self.behaviour = left and Path(left), behaviour
         self.robot, self.source, self.sink = robot, source, sink
         self.out, self.jobs = queue.Queue(200), queue.Queue()
         self.finished = 0  # moves done, so the Mac can tell a new pose from an old one
@@ -102,13 +118,42 @@ class Helper:
         if problem := self.link_problem():
             return Result(REFUSED, problem)
         if message.get("do") == "prepare":
-            return Result(DONE) if self.controller.prepare() else Result(REFUSED, "I could not take over the dog")
+            return Result(DONE) if self._take_over() else Result(REFUSED, "I could not take over the dog")
         if message.get("do") == "walk_back":
             return self.controller.run(WalkBack(float(message["seconds"])), epoch, "stand")
         command = BY_NAME.get(message.get("command"))
         if message.get("do") != "run" or command is None or not message.get("expected"):
             return Result(REFUSED, "I don't know that request")
         return self.controller.run([command], epoch, message["expected"])
+
+    def _take_over(self):
+        if not self.left or self.robot.pose()["body tran_z"] >= STANDING_HEIGHT:
+            self._forget()
+            return self.controller.prepare()
+        if not self.controller.fit():
+            return False
+        try:
+            left = json.loads(self.left.read_text())
+        except (OSError, ValueError):
+            left = None
+        self._forget()  # one try: if the dog has changed, its own behaviour may be awake
+        if left and left["behaviour"] and left["behaviour"] == self.behaviour():
+            return self.controller.resume(left["pose"])
+        return self.controller.prepare()  # refuses, and says why
+
+    def _forget(self):
+        if self.left:
+            self.left.unlink(missing_ok=True)
+
+    def _remember(self):
+        """If this session had the dog and it rests in a pose we know, let the next one go on from there."""
+        try:
+            if self.left and self.controller.ready and self.controller._settled(timeout=5) and self.robot.upright():
+                pose = self.robot.pose()
+                if identify(pose):
+                    self.left.write_text(json.dumps({"pose": pose, "behaviour": self.behaviour()}))
+        except (RobotError, OSError, KeyError, TypeError) as exc:
+            print(f"could not remember the pose: {exc!r}", file=sys.stderr, flush=True)
 
     def _hear(self, message):
         if message.get("stop"):
@@ -152,6 +197,7 @@ class Helper:
         self.jobs_cleared()
         self.jobs.put(None)
         worker.join(100)
+        self._remember()
         self.out.put(None) if not self.out.full() else None
         writer.join(2)
 
@@ -175,7 +221,7 @@ def serve(path, port, sessions=None):
             with connection, connection.makefile("r") as source:
                 sink = connection.makefile("w")
                 try:
-                    Helper(Robot("127.0.0.1", port), source, sink).run()
+                    Helper(Robot("127.0.0.1", port), source, sink, Path(path).with_name("left.json")).run()
                 finally:
                     try:
                         sink.close()  # or every session would leave a file open

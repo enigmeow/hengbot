@@ -30,7 +30,7 @@ def name(dog):
         return LYING
     if tall < 0.36 and shape < 0.8 and 0 <= angle < 40:  # turned partly away, so shorter from front to back: seen 0.32, 0.71
         return LYING
-    if tall > 0.45 and angle > 42:  # seen: tall from 0.47, slope 46 to 68; the other poses stay below 34
+    if shape > 0.78 and angle > 42:  # no height: that changes with the distance. Seen: shape from 0.83, slope 46 to 68
         return SITTING
     wide = dog.width / (dog.mask.shape[1] * 2)
     if wide > 0.42:  # too close: a lying dog looked like a standing one from there

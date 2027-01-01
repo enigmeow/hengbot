@@ -22,7 +22,7 @@ from sirius.robot import RobotError
 from vision.__main__ import EMPTY, FOLDER
 from vision.eyes import Eyes
 
-LONGEST, CALM = 300, 8  # seconds: give up after this, and how long the dog has to stand still at the end
+LONGEST, MORE = 300, 6  # seconds: give up after this, and how long to go on filming once it stands
 RESTART = """C=$(curl -s --max-time 5 http://127.0.0.1:8088/api/v1/battery/status | grep -oE '"current":[-0-9.]+' | cut -d: -f2)
 awk "BEGIN{exit !($C < -0.1)}" || { echo "not clearly on battery: $C A"; exit 1; }
 sync; (sleep 3; systemctl reboot) >/dev/null 2>&1 </dev/null & echo ok"""
@@ -57,7 +57,7 @@ def main():
         events.flush()
 
     eyes, dog, seen = Eyes(cv2.imread(str(EMPTY)), stem), None, None
-    online, was_off, calm = True, False, None
+    online, was_off, stood = True, False, None
     try:
         time.sleep(3)
         if not only_film:
@@ -90,12 +90,13 @@ def main():
                 if named != last_dog:
                     last_dog = named
                     say(f"dog: {named}")
-                calm = (calm or time.monotonic()) if named == "stand" and pose == "standing" else None
-                if calm and time.monotonic() - calm > CALM:
-                    say("standing calmly again")
+                if named == "stand" and pose == "standing":
+                    stood = stood or time.monotonic()
+                if stood and time.monotonic() - stood > MORE:  # it does not keep still: its own behaviour is on
+                    say("it stands again")
                     return 0
             time.sleep(0.3)
-        say("end of film" if only_film else "gave up waiting for it to stand calmly")
+        say("end of film" if only_film else "gave up waiting for it to stand")
         return not only_film
     finally:
         if dog:

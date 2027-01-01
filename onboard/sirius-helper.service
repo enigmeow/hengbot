@@ -14,6 +14,8 @@ RestartSec=3
 SyslogLevel=warning
 DynamicUser=yes
 RuntimeDirectory=sirius-helper
+# It holds left.json, how the last session left the dog. A reboot clears it, a restart of the helper must not.
+RuntimeDirectoryPreserve=yes
 NoNewPrivileges=yes
 ProtectHome=yes
 PrivateDevices=yes

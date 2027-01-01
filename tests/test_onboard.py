@@ -159,6 +159,96 @@ class OnboardTest(unittest.TestCase):
         self.assertIn("helper ready", done.stdout)
 
 
+class GoingOn(unittest.TestCase):
+    """A session that starts with the dog sitting or lying, as the one before left it."""
+    TAKEOVER = ("action/stop", "user/robot-mode", "behavior/pause", "behavior/random-action", "gait/stop")
+
+    def setUp(self):
+        self.fake = FakeRobot(action_seconds=0.2)
+        self.addCleanup(self.fake.close)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.left, self.program = folder.name + "/left.json", "7 100"
+
+    def session(self, *commands, prepare=True):
+        """One connection. Returns the status of taking over and of each command."""
+        to_read, to_write = os.pipe()
+        from_read, from_write = os.pipe()
+        files = os.fdopen(to_read), os.fdopen(from_write, "w"), os.fdopen(from_read)
+        helper = Helper(Robot("127.0.0.1", self.fake.port), files[0], files[1], self.left,
+                        lambda: self.program, poll=0.02, settle=0.1, takeover=0.2, start_grace=0.5)
+        thread = threading.Thread(target=helper.run, daemon=True)
+        thread.start()
+        self.log, end = [], time.monotonic() + 10
+        mac = Client(files[2], os.fdopen(to_write, "w"), self.log.append)
+        while not mac.trips:
+            self.assertLess(time.monotonic(), end, "no answer")
+            time.sleep(0.02)
+        said = [mac.prepare().status] if prepare else []
+        for words in commands:
+            said.append(mac.run(parse(words)[0], None, identify(self.fake.pose())).status)
+        mac.close()
+        thread.join(10)
+        self.assertFalse(thread.is_alive())
+        for file in files:
+            file.close()
+        return said
+
+    def refused(self):
+        sent = len(self.fake.calls)
+        self.assertEqual(self.session("stand"), [REFUSED, REFUSED])
+        self.assertEqual(len(self.fake.calls), sent)
+
+    def test_stands_up_without_taking_over_again(self):
+        for low in ("sit", "lie down"):
+            with self.subTest(low):
+                self.assertEqual(self.session(low), [DONE, DONE])
+                self.session(prepare=False)  # only looking changes nothing
+                sent = len(self.fake.calls)
+                self.assertEqual(self.session("stand"), [DONE, DONE])
+                new = [path for path, _ in self.fake.calls[sent:]]
+                self.assertEqual(new[0], "action/play")
+                self.assertFalse(set(new) & set(self.TAKEOVER))
+        self.assertEqual((identify(self.fake.pose()), self.fake.unsafe, self.fake.ignored), (STAND, [], []))
+
+    def test_refuses_if_the_dog_was_never_ours(self):
+        self.fake.put(SIT)
+        self.refused()
+
+    def test_refuses_if_the_dog_has_changed(self):
+        self.session("sit")
+        self.fake.put(self.fake.pose() | {"body tran_z": self.fake.pose()["body tran_z"] + 3})
+        self.refused()
+        self.fake.put(SIT)
+        self.refused()  # and it stays refused, even if it looks right again
+
+    def test_refuses_if_the_behaviour_program_was_restarted_or_is_gone(self):
+        for program in ("8 200", None):
+            self.fake.put(STAND)
+            self.program = "7 100"
+            self.session("sit")
+            self.program = program
+            self.refused()
+
+    def test_refuses_a_dog_that_sways(self):
+        self.session("sit")
+        self.fake.sway, self.fake.sways_when_paused = 3, True
+        self.refused()
+
+    def test_too_tired_now_can_try_again_later(self):
+        self.session("sit")
+        self.fake.charge = 0.1
+        self.refused()
+        self.fake.charge = 0.9
+        self.assertEqual(self.session("stand"), [DONE, DONE])
+
+    def test_a_standing_dog_is_taken_over_as_always(self):
+        self.session("sit", "stand")
+        sent = len(self.fake.calls)
+        self.assertEqual(self.session("sit"), [DONE, DONE])
+        self.assertIn("behavior/pause", [path for path, _ in self.fake.calls[sent:]])
+
+
 class ServiceTest(unittest.TestCase):
     """The boot service: a program that outlives its connections."""
 

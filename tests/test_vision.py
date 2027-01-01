@@ -265,7 +265,7 @@ class NearMisses(unittest.TestCase):
 
         for tall, shape, angle, wanted in ((0.469, 0.71, 8.1, STANDING), (0.467, 0.64, 8.1, UNSURE), (0.458, 0.647, 6.6, UNSURE),
                                            (0.447, 0.545, 30, LYING), (0.317, 0.713, 18, LYING), (0.406, 0.541, 26, LYING),
-                                           (0.472, 0.909, 46.0, SITTING), (0.544, 0.698, 16.6, UNSURE), (0.547, 0.701, 33, UNSURE),
+                                           (0.472, 0.909, 46.0, SITTING), (0.436, 0.835, 53.5, SITTING), (0.544, 0.698, 16.6, UNSURE), (0.547, 0.701, 33, UNSURE),
                                            (0.583, 0.968, 11.7, STANDING)):  # the second of these was a lying dog, too close
             dog = mock.Mock(top=100, height=tall * 720, width=tall * 720 / shape, mask=np.zeros((360, 640), np.uint8))
             with self.subTest(tall=tall, shape=shape), mock.patch.object(pose, "slope", return_value=angle):

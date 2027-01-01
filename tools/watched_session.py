@@ -8,7 +8,9 @@
 
 --dog-camera, with --onboard, also saves the dog's own video and puts both side by side. No sound.
 
-The dog must be on the floor, standing, unplugged, and with a person within reach. MOVES THE DOG.
+It can also start with the dog sitting or lying, if our last session through the helper left it like that.
+
+The dog must be on the floor, unplugged, and with a person within reach. MOVES THE DOG.
 """
 import json
 import subprocess
@@ -24,30 +26,32 @@ from sirius.commands import STOP, parse
 from sirius.controller import DONE, FAILED, REFUSED, Controller, Result, WalkBack
 from sirius.poses import identify
 from sirius.robot import Robot, RobotError
-from sirius.watched import Watched
+from sirius.watched import SEEN_AS, Watched
 from vision.__main__ import EMPTY, FOLDER
 from vision.camera import CameraError
 from vision.eyes import Eyes
 from vision.record import combine_watched, film_dog, stop_dog
 
 
-def wait_for_standing(robot, eyes, timeout=45, steady=0.8):
-    """Its own behaviour stretches and bows. Wait until the dog and the camera both say standing for a moment."""
-    since, end = None, time.monotonic() + timeout
+def wait_for_rest(robot, eyes, timeout=45, steady=0.8, low=4.0):
+    """Wait until the dog and the camera agree for a moment: standing, or longer for sitting and lying, because
+    its own behaviour stretches and bows. Returns the pose, or None. Whether we may go on from a low one, where
+    our last session left it, is for the helper to say."""
+    since, last, end = None, None, time.monotonic() + timeout
     while time.monotonic() < end:
         pose, age, problem = eyes.look()
         try:
             named = identify(robot.pose())
         except RobotError:  # a short silence: wait it out
             named = None
-        if named == "stand" and pose == "standing" and age < 0.5 and not problem:
-            since = since or time.monotonic()
-            if time.monotonic() - since >= steady:
-                return True
+        if named and named == (last or named) and pose == SEEN_AS[named] and age < 0.5 and not problem:
+            since, last = since or time.monotonic(), named
+            if time.monotonic() - since >= (steady if named == "stand" else low):
+                return named
         else:
-            since = None
+            since = last = None
         time.sleep(0.05)
-    return False
+    return None
 
 
 def center(session, eyes, say, middle=0.5, near=0.05, most=5):
@@ -115,9 +119,10 @@ def main():
         else:
             (charge, _), hottest = robot.battery(), max(robot.temperatures().values())
         say(f"battery {charge:.0%}, hottest leg {hottest} °C")
-        if not wait_for_standing(robot, eyes):
-            say("the dog and the camera did not both say standing, so I did nothing. A session can only start standing")
+        if not (rest := wait_for_rest(robot, eyes)):
+            say("the dog and the camera did not agree on a pose, so I did nothing")
             return 1
+        say(f"starting from: {rest}")
         ready = dog.prepare()
         if both and ready.status == DONE:  # only now: with its own behaviour on, it might react to faces
             film = film_dog(watcher, own)
