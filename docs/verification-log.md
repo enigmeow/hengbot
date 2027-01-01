@@ -247,6 +247,10 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - After 76 s: 23 vendor programs running, none of the ten. Load 8.9, against more than 20 at the earlier starts.
 - Screen, sound and camera functions are still offered; not used yet. Ports 8088, 8080 and 8765 answer.
 - The clock jumped to 2030. `chronyd` stepped it by 98,214,025 s, and the vendor's `run.sh` added the same again a moment later. `chronyc makestep` put it right.
+- **No Wi-Fi silences.** Mac, 5.5 min from 08:41: 0 of 66 pings missed or over 1 s, slowest 0.32 s. Logger on the dog, 6 min from 08:42: 0 silences and no lost ping, against 3.1 to 3.5 a minute the day before. No scan on wlan0; wlan1 still scanned every 2 min, this time without a silence. `sirius-quiet` was not running.
+- Not a clean comparison: one run, soon after a start, and the signal was much better (-34 dBm against about -60). Runs at -47 dBm the day before still had 3 to 4 silences a minute, so the signal alone does not explain it. To be repeated.
+- Load some minutes later: 7 to 9, much as before. The shorter list makes the start lighter, not clearly the running dog.
+- Bluetooth is still switched on and discoverable, but no longer searches.
 
 ## Open questions
 

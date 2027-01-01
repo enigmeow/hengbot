@@ -12,6 +12,7 @@ Written 2026-12-31, after a day of moving the dog, watching it and hunting for t
 | A scan makes the dog unreachable | Fairly sure | Every scan recorded in the first long runs came with a silence |
 | Endless Bluetooth searching causes much of the rest | Fairly sure | Pausing only the network program left 2.4 silences a minute; adding Bluetooth left 0.4. A second run of both gave 0.4 again |
 | The two silences left come from scans on the hotspot's interface | Fairly sure | All of them, in two runs, ended at such a scan. Stopping those scans is not tested |
+| Leaving both programs out at the start ends the silences | Likely | None in 6 min on 2027-01-01, seen from the Mac and on the dog. One run, with a better signal than before; to be repeated |
 | Busy traffic holds scans off | Likely | Hardly any silences in busy tests, many in quiet ones. The mechanism is not known |
 | Why the dog sometimes drops off and rejoins the Wi-Fi | Not known | |
 

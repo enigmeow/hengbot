@@ -31,7 +31,7 @@ The dog's clock can be years wrong for the first minutes after a boot, because i
 
 Installed 2026-12-31 and tested standing still, and on 2027-01-01 in one short session with moves.
 
-Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md](gotchas.md)). While `tools/watched_session.py --onboard` runs, the service `sirius-quiet` (`onboard/quiet.py`, as root) pauses those that run and keeps Bluetooth off.
+Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md](gotchas.md)). Since 2027-01-01 they are left out at the start (see below), so this service matters mainly when everything is started again. While `tools/watched_session.py --onboard` runs, the service `sirius-quiet` (`onboard/quiet.py`, as root) pauses those that run and keeps Bluetooth off.
 
 - Meanwhile the Bluetooth controller does not work, and Wi-Fi setup from the phone app probably does not either.
 - It ends with the session, or when the Mac goes quiet, or after an hour. Usually the helper notices first, after 10 s; otherwise it runs out after 45 s. systemd then wakes both programs and switches Bluetooth on, even if our script was killed.
