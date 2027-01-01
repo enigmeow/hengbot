@@ -18,7 +18,7 @@ A small program of ours that runs on the dog, so moves and safety checks do not 
 | Show the dog's state, moves nothing | `.venv/bin/python -m onboard.link` |
 | Moves with the camera check. **Moves the dog** | `.venv/bin/python tools/watched_session.py --onboard stand` |
 | Walk back to the middle of the picture. **Moves the dog** | `.venv/bin/python tools/watched_session.py --onboard center` |
-| One short step forwards, with the distance stop. **Moves the dog.** Tried once, see [verification-log.md](verification-log.md) | `.venv/bin/python tools/watched_session.py --onboard forward` |
+| One short step forwards, with the distance stop. **Moves the dog.** Tried three times, the stop worked in front of a box, see [verification-log.md](verification-log.md). `"forward 1"` is a step of 1 second, the longest | `.venv/bin/python tools/watched_session.py --onboard forward` |
 
 A walk lasts 1.5 s at most, counted from when the legs move. If they have not moved after 2.5 s, it gives up and reports a failure. The helper times and stops it on the dog, and ends it early if the Mac goes quiet, the dog tips over or a stop arrives. If the helper itself crashed mid-walk, nothing would send the stop.
 

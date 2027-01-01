@@ -374,7 +374,10 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 - By the webcam it went forward about 4 cm, by the sensor 3.5 cm, and turned about 4 degrees right. For the first half second the legs move but the dog does not get forward; after that it does roughly 8 cm a second. So a step of 1 second covers hardly more than one of half a second (3 cm by the webcam at 12:55).
 - The pretend dog walks at full speed at once, so it promised a stop that the real dog did not need. Do not use it to predict distances.
 - Within steps of 1 second the check before each step does most of the work. The stop during a walk matters for longer walks.
-- Not shown yet: that it ends a step which has already begun.
+- **Then the distance stop acted during a walk, for the first time on the real dog** (13:52). One step of up to 1 second from 462 mm: at 436 mm the dog ended the walk by itself and came to rest at 425 mm, upright, all three agreeing on standing. It had walked about 4.5 cm by the webcam. The step was nearly over by then, so this shows that the stop works, not how much it saves.
+- Asked again from 426 mm, it refused and stayed still (joints within 5 steps, heading the same).
+- **All three steps forwards today turned the dog right, by 5, 4 and 5 degrees.** After the last one, part of the sensor's picture already looked past the box. So it needs steering before longer walks.
+- Not shown yet: the stop in a longer or faster walk, other objects, and something that appears suddenly.
 
 ## Open questions
 
