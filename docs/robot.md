@@ -1,6 +1,6 @@
 # This robot
 
-Observed on 2026-12-31 unless marked otherwise.
+Observed on 2026-12-31 and 2027-01-01 unless marked otherwise.
 
 ## Identity
 
@@ -40,7 +40,7 @@ How the version was found: `GET /api/v1/logs/ota_update_node`. The log ends with
 - D-Robotics RDK X3 computer, up to 5 TOPS, quad Cortex-A53; Ubuntu 22.04 and ROS 2 Humble
 - ESP32 joint controller
 - 2,250 mAh removable battery (the robot also reports a capacity of 2.25), 40 to 60 minutes active
-- 8 MP camera, microphones, speaker, 1.8-inch face screen, 4x4 distance sensor, 6-axis IMU
+- 8 MP camera, microphones, speaker, 1.8-inch face screen (both measured: [screen-and-mic.md](screen-and-mic.md)), 4x4 distance sensor, 6-axis IMU
 - USB-C: tail is charging/data (30 W or more USB-PD); two head ports are debug/expansion, with no source saying which is which
 
 Spec conflicts between sources are in the [report](../reports/Hengbot%20Sirius%20programming%20guide.md).
@@ -50,10 +50,32 @@ Spec conflicts between sources are in the [report](../reports/Hengbot%20Sirius%2
 Seen over SSH by a second Claude session on 2026-12-31, at one moment only.
 
 - `core_api_node` serves ports 8088, 8080 and 8765. `user_interface` serves UDP 8768.
-- `ffplay` holds UDP 9000 and 9001; the reason is unknown.
+- `ffplay` holds UDP 9000, 9001 and the speaker. It is probably the player of the vendor's sound program `wmix_audio_player_node` (inferred).
 - `picoclaw` and `picoclaw_bridge` run all the time. From its name and the `/skill/*` routes, picoclaw is probably the vendor's AI agent (inferred).
 - Busiest, as a share of one core: `core_api_node` 35%, `action_player` 23%, `modbus_driver` 22%, `control_node` 22%, `picoclaw_bridge` 18%. There is probably little room for heavy work on the robot itself, so ours runs on the Mac.
 - `/root/run.sh` sets files under `/root` to mode 755, except hidden ones. When it runs is unknown.
+
+The vendor's list of programs and their start order is `/root/sirius_ros2/launch/node_launch_sequence.yaml`, 33 entries: screen, motors, actions, walking, sensors, LEDs, sound, camera, network, Bluetooth, updater and AI. `ros2_launch.service` starts them.
+
+## What we added to the robot
+
+Nothing of the vendor's was edited. [onboard.md](onboard.md) says how to remove each of our services.
+
+| Added | What |
+|---|---|
+| `/opt/hengbot` | Checkout of this repo |
+| `sirius-helper.service` | Our helper, starts at boot |
+| `sirius-quiet.service` | Quiet radio, only during our sessions |
+| `dogbot.service`, user `claude`, `/home/claude` | Claude Code on the dog, starts at boot |
+| `tmux` | The only package added |
+
+## After a start
+
+Seen on 2027-01-01, one reboot each:
+
+- Answers pings after about 1 minute. Our helper starts after 6 s and dogbot after 32 s; dogbot can be reached within 2 minutes.
+- Logging in takes longest in the first 2 minutes, because all 33 programs start at once (load above 20 on 4 cores).
+- The hotspot and Bluetooth come back on.
 
 ## Files in `/root`
 

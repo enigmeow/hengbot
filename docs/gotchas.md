@@ -1,6 +1,6 @@
 # Gotchas
 
-Read this before working on the real dog. All seen on this robot (firmware 2.4.5) on 2026-12-31 unless marked. Details: [verification-log.md](verification-log.md).
+Read this before working on the real dog. All seen on this robot (firmware 2.4.5) on 2026-12-31 and 2027-01-01 unless marked. Details: [verification-log.md](verification-log.md).
 
 ## Moving
 
@@ -14,16 +14,17 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 - **A walk stopped 0.8 s after the command may do nothing.** Count from when the legs move.
 - **One tilted reading is not a fall.** Landing jolts do it. Ask for several in a row.
 - A stop can take 2 to 3 s to act.
+- **Keep pets away from the mat.** A cat walked up to the dog during a session. The camera check stops the next move, not one already playing.
+- **Before a restart: cable out, dog on the mat, someone beside it.** It stands up by itself afterwards, and its legs may go limp as it shuts down. Once it was found lying on its belly, still plugged in, some minutes after a start, in a pose our program does not know. Don't start a move from there; restart it instead.
 
 ## Readings
 
 - `/transform/status` is the pose it is told to hold, not a measurement.
-- The charging flag is wrong. Use the sign of `current`; near 0 at full charge, so a plugged-in dog can look unplugged.
+- The charging flag is wrong. Use the sign of `current`; near 0 at full charge, so a plugged-in dog can look unplugged. Clearly negative, about -1.7 to -2.0 A when standing, means it runs on battery.
 - Battery falls quickly with it on: 73% to 35% in about 25 minutes, with two reboots and a few moves.
 
 ## Connection
 
-- **Keep pets away from the mat.** A cat walked up to the dog during a session. The camera check stops the next move, not one already playing.
 - **The link goes silent for 2 to 12 s, several times a minute when there is little traffic.** Two vendor programs cause nearly all of it by keeping the one radio chip busy: `network_config_node` runs `nmcli dev wifi` in a loop, which makes both Wi-Fi interfaces scan about every 30 to 35 s, and `bluetooth_controller_node` searches for a controller without end. With both paused and Bluetooth off, silences fell from 3.5 to 0.4 a minute and came back afterwards (two runs of about 5 minutes). Pausing only the first was not enough. Our sessions now do this by themselves ([onboard.md](onboard.md)); expect one gap of 2 to 4 s about every 2 minutes even then. Busy traffic hides most silences, so test with one ping every 5 s. Do anything time-critical on the dog, through the helper ([onboard.md](onboard.md)).
 - **Wi-Fi power saving switches itself back on,** probably at a reconnect: NetworkManager's `default-wifi-powersave-on.conf` asks for it.
 - Did not help: tying the dog to its strongest access point, and stopping the hotspot. Stopping `hostapd` also ends the vendor node's log until a restart. `hciconfig hci0 down` alone lasts only about 40 s: the vendor's software brings Bluetooth back. It stays down while `bluetooth_controller_node` is paused.
@@ -38,6 +39,14 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 - **The hardware clock forgets the time at every reboot.** It starts in November 2023 and the time service corrects it after about 28 s. Once it then jumped to 2030 for some minutes. Never use wall-clock time for safety, and don't trust log dates near a boot.
 - The robot's own logs are in `/var/log/sirius_robot/nodes/`. They show what it really did with a command; read them before believing our program.
 - After asking for a reboot, the API still answers for some seconds. Compare `/proc/sys/kernel/random/boot_id`.
+
+## Screen and microphone
+
+Details: [screen-and-mic.md](screen-and-mic.md).
+
+- The recording status says `is_recording: true` even when it is stopped. Read the message beside it.
+- About a quarter of the recorded sound was missing in both tests.
+- Other programs on the dog listen to the microphone channel too. Ask the user before every recording.
 
 ## Camera
 

@@ -12,7 +12,7 @@ Found on the dog, firmware 2.4.5, 2027-01-01.
 |---|---|---|
 | `show_toast` | Short message. `type` 0 info, 1 success, 2 warning, 3 error; `position` 0 top, 1 centre, 2 bottom | Accepted |
 | `play_gif` | Plays a GIF from `absolute_path`. `loop_count` 0 repeats for ever, `x` and `y` -1 centre it, `hide_eye_layer` hides the eyes | Yes, seen by the user |
-| `stop_gif` | Stops it. Empty `gif_id` stops all | See the log |
+| `stop_gif` | Stops it. Empty `gif_id` stops all | Yes, by its log |
 | `play_lottie`, `stop_lottie` | The same for Lottie animations | No |
 | `show_dialog`, `show_selection_dialog` | Question with buttons, returns the answer | No |
 | `show_ip_address`, `camera_display/toggle` | Shows the address, or its own camera picture | No |

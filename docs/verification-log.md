@@ -231,6 +231,16 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - Both vendor programs and Bluetooth were back to normal afterwards.
 - 08:02, an earlier try: a cat walked in front of the camera, the camera became unsure, and the session ended before any move.
 
+## 2027-01-01, screen and microphone
+
+- A message and a GIF of ours were sent to the face screen; the user saw the GIF blinking and saying hello. `stop_gif` removed it.
+- Microphone: 13 s in a quiet room, and 13 s with loud music beside the dog. Both reached the Mac, and the music was about ten times louder. About 27% of the sound was missing both times. Speech was not tested.
+- No other program on the dog had a connection to the outside during the recordings.
+
+## 2027-01-01, second reboot of the day
+
+- Dog on battery, reboot at 08:19, answering pings at 08:20:15. The helper, the vendor's programs and dogbot all came back by themselves.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
@@ -240,13 +250,16 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 5. Which edition and hardware batch is this?
 6. Does any USB port enumerate on a Mac?
 7. Is the reset action safe from a settled lying or sitting posture? Forced over a cut-off move, it is not.
-8. Does stock voice send audio to the cloud on 2.4.5?
+8. Does stock voice send audio to the cloud on 2.4.5? Being looked into since 2027-01-01.
+9. Why is about a quarter of the microphone's sound missing?
+10. Why does the dog sometimes drop off the Wi-Fi and rejoin?
 
 ## Next steps
 
-1. Find the cause of the 4 to 5 s silences. Power saving on and off in turns (4 times 150 s, 17:52 to 18:03) gave no silence over 1.1 s either way. Next: log both sides during a real session, since all silences came then.
-2. Repeat the four-move session and the walk on other days: each has worked only once or twice.
+1. Done: the cause of the silences is known and the quiet radio is installed. Still to do: a session of several minutes with moves.
+2. Repeat the walk on another day. The four-move session has now worked on two days.
 3. Check fall detection, by camera and by the dog's tilt sensor. It has never seen a real fall.
 4. Connect voice (`sirius talk`) to the helper instead of the API over Wi-Fi.
 5. After 2027-01-02, recheck the vendor portal for the Core API reference, pose units and update guidance.
-6. Ask Hengbot support for a recovery kit that matches 2.4.5.
+6. Ask Hengbot support for a recovery kit that matches 2.4.5, and report the radio problem to them.
+7. Switch off vendor programs we do not need, after checking what depends on each.

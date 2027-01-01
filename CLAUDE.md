@@ -15,6 +15,8 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 - Helper on the dog: a boot service at `/opt/hengbot`, see [docs/onboard.md](docs/onboard.md). Check it with `.venv/bin/python -m onboard.link` (moves nothing).
 - Preferred way to move the dog: `.venv/bin/python tools/watched_session.py --onboard sit stand "lie down" stand`, or `center` to walk back to the middle of the picture. The camera has to agree before and after each move. **Moves the dog.**
 - Panel: `python3 -I tools/sirius-control-panel/sirius-panel.py 192.168.2.152`, then http://localhost:8777
+- dogbot is Claude Code on the dog itself, started at boot; reach it with SendMessage. It must not move the dog.
+- Before a restart: cable out, on the mat, user beside it. It stands up by itself.
 - If it is unreachable, check for a VPN first: `route -n get 192.168.2.152` should say `en0`.
 
 ## Rules
@@ -26,6 +28,8 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 - Do not use the PyPI package `hengbot-api`; it is for a retired generation.
 - Never write passwords into this repo.
 - Never interrupt a move with another move, and never play an action from an unknown posture. Doing both made the dog jump and fall on 2026-12-31. REST answers success even when it ignores a play request.
+- Ask before every sound recording, also with the dog's own microphone.
+- Keep pets away from the mat while the dog moves.
 - Turn the camera on only when the user has agreed to that use. Never commit `recordings/`, `private/`, `action_files/` or `.env`.
 - Prefer programs that work standing in place; the user's floor is slippery. Walk only on the mat, in short steps, through the helper.
 
