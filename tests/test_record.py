@@ -6,6 +6,7 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 try:
     import cv2
@@ -81,7 +82,12 @@ class RecordTest(unittest.TestCase):
         def begun():
             near.white_at = dog.white_at = time.time() + 1
         record(self.folder, 2.5, near.source, self.robot, dog.source, self.log.append, begun)
-        video = cv2.VideoCapture(str(combine(self.folder, 0)))
+        left, right = self.flashes(combine(self.folder, 0))
+        return right - left
+
+    def flashes(self, path):
+        """Seconds until the left and the right half turn white."""
+        video = cv2.VideoCapture(str(path))
         found = [None, None]
         i = 0
         while (got := video.read())[0]:
@@ -91,7 +97,31 @@ class RecordTest(unittest.TestCase):
                     found[side] = i
             i += 1
         self.assertNotIn(None, found)
-        return (found[1] - found[0]) / 30
+        return found[0] / 30, found[1] / 30
+
+    def test_lines_up_with_a_film_made_while_it_moves(self):
+        """That film has its clock times in a list beside it, and here it lost a third of its pictures."""
+        dog, stem, own = self.stream(), self.folder.parent / "watched", self.folder.parent / "own.mkv"
+        with mock.patch.object(module, "dog_source", lambda robot: dog.source):
+            film = module.film_dog(self.robot, own)
+        out = cv2.VideoWriter(f"{stem}.mp4", cv2.VideoWriter_fourcc(*"mp4v"), 30, (320, 240))
+        flash, end = time.time() + 1, time.time() + 2.5
+        dog.white_at = flash
+        with open(f"{stem}.jsonl", "w") as log:
+            while (now := time.time()) < end:
+                out.write(np.full((240, 320, 3), 255 if now >= flash else 0, np.uint8))
+                log.write(json.dumps({"wall": now}) + "\n")
+                time.sleep(0.05)
+        out.release()
+        module.stop_dog(self.robot, film)
+        with mock.patch.object(module, "combine", lambda folder: combine(folder, 0)):
+            left, right = self.flashes(module.combine_watched(stem, own))
+        self.assertAlmostEqual(left, right, delta=0.15)
+
+    def test_no_picture_from_the_dog_switches_everything_off(self):
+        with mock.patch.object(module, "dog_source", lambda robot: ["-f", "mpjpeg", "-i", "http://127.0.0.1:9/"]):
+            with self.assertRaises(CameraError):
+                module.film_dog(self.robot, self.folder.parent / "own.mkv")
 
     def test_both_videos_line_up(self):
         self.assertAlmostEqual(self.flash(0), 0, delta=0.1)

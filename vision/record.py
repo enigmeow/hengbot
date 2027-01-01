@@ -187,6 +187,40 @@ def record(folder, seconds, webcam, robot=None, dog_video=None, log=print, begun
     return facts
 
 
+def film_dog(robot, path):
+    """Start saving the dog's own video and wait for its first picture. End it with stop_dog()."""
+    robot.set_vision(True)
+    film = Recording("dog", dog_source(robot), path, copy=True)
+    deadline = time.monotonic() + START_LIMIT
+    while not film.pictures:
+        if not film.running or time.monotonic() > deadline:
+            problem = "no picture came" if film.running else film.problem()
+            stop_dog(robot, film)
+            raise CameraError(f"the dog's camera: {problem}")
+        time.sleep(0.05)
+    return film
+
+
+def stop_dog(robot, film):
+    film.stop()
+    robot.set_vision(False)
+
+
+def combine_watched(stem, dog):
+    """The same for a film made by vision.eyes: its clock times are in stem.jsonl, one line for each picture."""
+    with open(f"{stem}.jsonl") as file:
+        times = [json.loads(line)["wall"] for line in file]
+    if len(times) < 2:
+        raise CameraError("the webcam film is too short")
+    stretch = (times[-1] - times[0]) / ((len(times) - 1) / 30)  # it was saved as if there were always 30 a second
+    folder = dog.parent / f"{dog.stem}_both"
+    folder.mkdir()
+    dog.rename(folder / "dog.mkv")
+    subprocess.run(["ffmpeg", "-v", "error", "-itsscale", f"{stretch:.6f}", "-i", f"{stem}.mp4", "-c", "copy",
+                    "-output_ts_offset", f"{times[0]:.3f}", str(folder / "webcam.mkv")], check=True)
+    return combine(folder)
+
+
 def start_of(path):
     """Clock time of a video's first picture."""
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-read_intervals", "%+#1",

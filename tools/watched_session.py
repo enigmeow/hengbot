@@ -6,9 +6,12 @@
 "center" walks the dog backwards in short steps until it is in the middle of the picture. It needs
 --onboard, so that the walk is stopped by the dog itself, and the dog facing the left of the picture.
 
+--dog-camera, with --onboard, also saves the dog's own video and puts both side by side. No sound.
+
 The dog must be on the floor, standing, unplugged, and with a person within reach. MOVES THE DOG.
 """
 import json
+import subprocess
 import sys
 import threading
 import time
@@ -23,7 +26,9 @@ from sirius.poses import identify
 from sirius.robot import Robot, RobotError
 from sirius.watched import Watched
 from vision.__main__ import EMPTY, FOLDER
+from vision.camera import CameraError
 from vision.eyes import Eyes
+from vision.record import combine_watched, film_dog, stop_dog
 
 
 def wait_for_standing(robot, eyes, timeout=45, steady=0.8):
@@ -66,8 +71,8 @@ def center(session, eyes, say, middle=0.5, near=0.05, most=5):
 
 
 def main():
-    onboard, wanted = "--onboard" in sys.argv, []
-    for words in (a for a in sys.argv[1:] if a != "--onboard"):
+    onboard, both, wanted = "--onboard" in sys.argv, "--dog-camera" in sys.argv, []
+    for words in (a for a in sys.argv[1:] if a not in ("--onboard", "--dog-camera")):
         if words == "center" and onboard:
             wanted.append(words)
             continue
@@ -75,7 +80,7 @@ def main():
         if commands == STOP or len(commands) != 1:
             sys.exit(f"one command each: {words!r} {note or ''}")
         wanted += commands
-    if not wanted:
+    if not wanted or both and not onboard:
         sys.exit(__doc__)
     stem = FOLDER / time.strftime("watched_%Y%m%d_%H%M%S")
     began, events = time.monotonic(), open(f"{stem}_events.jsonl", "w")
@@ -102,7 +107,7 @@ def main():
     else:
         dog = Controller(robot, log=say)
     eyes = Eyes(cv2.imread(str(EMPTY)), stem)
-    reader, status = threading.Thread(target=readings), 1
+    reader, status, film, own = threading.Thread(target=readings), 1, None, Path(f"{stem}_dog_camera.mkv")
     reader.start()
     try:
         if onboard:
@@ -114,6 +119,10 @@ def main():
             say("the dog and the camera did not both say standing, so I did nothing. A session can only start standing")
             return 1
         ready = dog.prepare()
+        if both and ready.status == DONE:  # only now: with its own behaviour on, it might react to faces
+            film = film_dog(watcher, own)
+            say("the dog's camera is recording")
+            time.sleep(1.5)
         if ready.status == DONE if onboard else ready:
             session = Watched(dog, eyes.look, say)
             for command in wanted:
@@ -132,11 +141,21 @@ def main():
     finally:
         done.set()
         reader.join()
+        if film:
+            try:
+                stop_dog(watcher, film)
+            except RobotError as exc:
+                say(f"could not turn the dog's vision detection off again: {exc}")
         eyes.close()
         if onboard:
             dog.close()
         events.close()
         print(f"{stem}.*")
+    if film:
+        try:
+            print(f"side by side: {combine_watched(stem, own)}")
+        except (CameraError, OSError, subprocess.CalledProcessError) as exc:
+            print(f"no side-by-side video: {exc}")
     return status
 
 
