@@ -34,6 +34,7 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 | Read this | For |
 |---|---|
 | [docs/gotchas.md](docs/gotchas.md) | Traps we fell into. Read first |
+| [docs/lessons.md](docs/lessons.md) | What we think we have learned, how sure we are, and how to test this dog |
 | [docs/robot.md](docs/robot.md) | This unit: version, ports, hardware |
 | [docs/connect.md](docs/connect.md) | Connecting, VPN fix, Wi-Fi setup, SSH, USB |
 | [docs/safety.md](docs/safety.md) | Motion, stopping, firmware, privacy |
