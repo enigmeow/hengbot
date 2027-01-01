@@ -354,6 +354,15 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 - So a walk command does not end by itself. Until now we had relied on that if an answer hangs. Since then, on the pretend dog only: a second thread stops the walk if a round of checks takes over 0.5 s, systemd stops it if the helper dies, and the wait for the reset is 3.2 instead of 4 s.
 - The distance stop never had to act. It still has not been seen working on the real dog.
 
+## 2027-01-01, naming the pose from measured joints alone (offline, today's recordings)
+
+- Installed 6b86938 at 13:02, with the new ExecStopPost. 71 reports in 15 s, no errors, no movement.
+- The middle of the 12 leg joints for standing, sitting and lying was learned from the 12:52 session. A pose counts if no joint is more than 120 steps (10.5 degrees) away from it. Standing and sitting, the closest two, are 379 steps apart.
+- At rest in the same session: 208 of 208 samples agreed with the webcam.
+- At rest in the 12:55 session, which it had not learned from: 172 samples, all named standing. The webcam said standing in 112 and was unsure in 60, because the dog had turned. So this works where the background method does not.
+- Not shown yet: sitting and lying in a second session, other days, a dog that is held, pushed or has slipped. One resting reading was 129 steps away from standing, so the limit of 120 is tight.
+- To use it live, the helper has to read a ROS topic, which it cannot do today.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
