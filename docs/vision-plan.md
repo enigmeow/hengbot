@@ -121,6 +121,8 @@ With a white blanket behind the mat and a picture of the empty mat, tested on on
 | Standing | 3931 | 3729 | 202 | 0 |
 | Sitting | 641 | 641 | 0 | 0 |
 
+**Corrected on 2027-01-01** with 1,555 pictures from 14 films, each compared with the pose the dog reported itself: sitting from a slope of 42° (seen 46 to 66°, other poses at most 34°), and a dog wider than 0.42 of the picture is never called standing. All 111 pictures of sitting are now named right, before it was 72. No lying dog is called standing any more; before, 34 pictures from too close were.
+
 **These numbers flatter it.** The limits were chosen from the same videos: one dog, one camera spot, one session and only one sit. A new recording made afterwards, one real "sit then stand", was named correctly: standing, sitting, standing. Since then it has also run live, and checks every move of `tools/watched_session.py` (see [gotchas.md](gotchas.md)). Stretching, falling and lying on its side come out as unsure at best; none of them has been checked properly.
 
 Also changed:

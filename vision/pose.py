@@ -1,6 +1,6 @@
 """Name the dog's pose from its outline: standing, sitting, lying, or unsure.
 
-Limits come from one dog, one camera spot and one session on 2026-12-31 (docs/vision-plan.md).
+Limits come from one dog, checked against its own pose in 14 films of 2026-12-31 and 2027-01-01 (docs/vision-plan.md).
 """
 import math
 
@@ -30,8 +30,11 @@ def name(dog):
         return LYING
     if tall < 0.36 and shape < 0.8 and 0 <= angle < 40:  # turned partly away, so shorter from front to back: seen 0.32, 0.71
         return LYING
-    if tall > 0.5 and angle > 48:  # seen: 0.56, slope 58 to 68
+    if tall > 0.45 and angle > 42:  # seen: tall from 0.47, slope 46 to 68; the other poses stay below 34
         return SITTING
+    wide = dog.width / (dog.mask.shape[1] * 2)
+    if wide > 0.42:  # too close: a lying dog looked like a standing one from there
+        return UNSURE
     if tall > 0.43 and shape > 0.68 and abs(angle) < 18.5:  # seen: 0.44 to 0.63, shape from 0.70, slope up to 16
         return STANDING
     return UNSURE
