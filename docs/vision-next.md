@@ -5,7 +5,7 @@ Researched 2027-01-01. A plan, nothing built yet. What exists today: [vision-pla
 ## What we need
 
 1. **From outside:** find the dog and its pose in any room, light and camera position.
-2. **From the dog:** see free floor and obstacles in its own video (640x360, 25 pictures a second, arrives about 0.16 s late).
+2. **From the dog:** see free floor and obstacles in its own video (640x360, measured about 16 pictures a second with gaps up to 0.28 s, about 0.16 s late).
 
 ## What others use
 
@@ -25,24 +25,38 @@ Researched 2027-01-01. A plan, nothing built yet. What exists today: [vision-pla
 
 ## What we have to start from
 
-- 47 films, all in one room with the same blanket; the camera moved once. About 15 sessions with the dog's own pose, and only 5 of them contain sitting. Splitting these pictures at random into training and test would flatter any model.
-- The pose the dog reports is probably the one it was *told* to take, not a measured one: owners say so, and after 4 minutes of sitting every number was still identical. So it is a good label only if someone has looked, and it does not prove that the dog really moved. The camera and the tilt sensor are the only independent witnesses.
-- Today's check works anywhere with a still camera and a fresh empty photo, side-on. So it can label new places for us.
-- Mac: M1 Max, 64 GB. Nothing for training is installed.
+- About 45 films, all in one room with the same blanket, and 20 logs of the dog's readings, 6 of them with sitting. Too little variety to train or to test a model for other places.
+- **The pose the dog reports is the one it was told to take, not a measurement.** 222 readings in one sit were identical. It cannot show that the dog slipped, was lifted or was turned.
+- **The tilt sensor does measure the body.** In the one session with a stretch it read a lean of about 30 degrees when 29 were commanded (opposite sign). Sitting is commanded at 35 degrees. Lying and standing are both level, so tilt cannot tell those two apart. No sit or lie has been logged with it yet.
+- The 4x4 distance sensor has never been logged in a session. Which way it points is not known.
+- The vendor says the motors have position encoders. REST does not offer the values. Whether a ROS topic on the dog does is not known.
+- `vision/markers.py` finds printed markers and measures height and tilt. Tested on drawn scenes only. On our films the dog is 430 to 580 of 1280 pixels wide, so a 40 mm marker should be large enough.
+- Today's check names a pose only side-on, head left, at one distance. It cannot label other views.
 
-## Plan (draft 2, before review)
+## Plan (draft 3, after a first review)
 
-**Stage A, test clips first.** Six places or camera spots: other light, floor, distance, clutter, one with dark things in view. In each: empty photo, then standing, sitting and lying; in each pose a person turns the dog by hand to four directions, so few moves are needed. Two spots are kept for testing only and never trained on. Also clips without the dog, with a person, a cat and dark bags.
+Simplest first. A trained model is now the last resort, not the start.
 
-**Stage B, no training.** Run a ready-made detector on all clips. Ready-made models know people and cats: use that to refuse a move while a hand or the cat is in the picture. Measure how often it finds the robot at all.
+**0. Close a gap in our own code.** `Controller.resume` (standing up without a restart) compares only the commanded pose, plus "not tipped more than about 66 degrees". Save the measured direction of gravity with the pose and require it within a few degrees. A dog turned or moved while level still passes, so only `tools/watched_session.py`, which asks the camera first, may use it, with a person beside the dog. Today nothing else does.
 
-**Stage C, train.** A small outlining model on outlines from today's check, each sheet of labels looked at by eye, with the dog pasted onto other backgrounds. Then name the pose from the cut-out dog with a small classifier that may say "unsure".
+**1. Ask the dog's own sensors.** One watched session of stand, sit, lie, stand, logging tilt and the distance sensor. Look on the dog, only reading, for measured leg positions. Question: can the dog tell its three poses without any camera?
 
-**Stage D, side by side.** Both checks run during normal sessions; only the old one decides. Switch when, on the two unseen spots: no wrong pose name that lasts 0.7 s, "unsure" in at most 1 of 10 resting poses, at least 10 pictures a second on the Mac. Before every move the dog's own report must agree as well.
+**2. Printed markers.** One on each side of the body, one on its back, one on the mat. No training, no empty photo, any background, and a hidden marker means "unsure". First check by hand, with the dog switched off, that they are found at different places, angles and light.
 
-**Stage E, the dog's own camera and distance sensor.**
-1. Measure the 4x4 distance sensor: delay, rate, black mat, shiny floor, glass, a cat-sized thing, the edge of a step.
-2. A stop on the dog itself from that sensor: refuse or end a walk. No Mac, no Wi-Fi, no learned model.
-3. Only watching: free floor drawn over the dog's video, from a depth model. Scale from the distance sensor and from the known height and tilt of the camera.
-4. Stop, look, one short step, stop, look again. Nothing is decided while it walks, so the delay of the video does not matter.
-5. Following shown routes, only after that.
+**3. Test both together** in two places not used for tuning. Count placements, not pictures: pictures of one resting dog are not independent. Also include cases that must give "unsure": dog on its side, held, half-way, partly hidden, a hand or cat in front. Pass: no wrong name at all. With 24 placements that only shows an error rate under about 12%, so a person stays beside the dog.
+
+**4. Only if markers turn out to be a nuisance: train a model** to find the dog without them. Labels by eye or from the markers, never from the commanded pose. It must be able to say "none of these", because a plain classifier always picks a name.
+
+**Driving by the dog's own senses** does not depend on 2 to 4:
+
+- **A.** Measure the distance sensor: direction, delay, black mat, shiny floor, glass, something cat-sized, the edge of a step. The first part comes with stage 1.
+- **B.** A stop on the dog itself from that sensor. It must work without Mac and Wi-Fi: the link has gone silent for 2 to 12 s. Before any other driving.
+- **C.** Walking forwards on the mat. Our program has only ever walked backwards, and the camera presumably looks forwards.
+- **D.** Only watching: free floor drawn over the dog's video from a depth model. Likely weak spot: a shiny floor seen from about 15 cm up.
+- **E.** Stop, look, one short step, stop, look again.
+
+## Ideas dropped
+
+- The red rings as markers: found in only about half of the standing pictures.
+- A background photo that updates itself: a resting dog would become background.
+- "The dog's own report must agree" as proof of anything physical.
