@@ -23,11 +23,26 @@ Researched 2027-01-01. A plan, nothing built yet. What exists today: [vision-pla
 
 **The dog's own chip (RDK X3):** the vendor calls its [model collection](https://d-robotics.github.io/model_zoo_doc/en/rdk_x3_guide) for it archive-only. It has one outlining model (YOLOv8n-seg, 27 pictures a second) and none for depth or floor. So heavy work runs on the Mac, and only a simple stop on the dog.
 
-## Plan
+## What we have to start from
 
-1. **Train a small outlining model on our own films.** The labels are free: today's method outlines the dog wherever the background was good, and the dog reports its own pose. Paste the cut-out dog onto many other backgrounds, so that it does not learn our blanket.
-2. **Film about ten short clips elsewhere:** other spots, light, distances, sides, with people and other dark things in view. Keep some only for testing.
-3. **Run old and new side by side.** The new one takes over when it is at least as good on clips it has never seen, with the camera moved. "Unsure" stays allowed, and the dog's own pose must still agree.
-4. **Dog's camera, only watching:** depth plus the distance sensor give a map of free floor. Draw it over the video and compare it with the webcam.
-5. **Driving in short steps** on the mat. The helper on the dog refuses or ends a walk when the distance sensor sees something close, without needing the Mac or Wi-Fi.
-6. Following shown routes, only after that.
+- 47 films, all in one room with the same blanket; the camera moved once. About 15 sessions with the dog's own pose, and only 5 of them contain sitting. Splitting these pictures at random into training and test would flatter any model.
+- The pose the dog reports is probably the one it was *told* to take, not a measured one: owners say so, and after 4 minutes of sitting every number was still identical. So it is a good label only if someone has looked, and it does not prove that the dog really moved. The camera and the tilt sensor are the only independent witnesses.
+- Today's check works anywhere with a still camera and a fresh empty photo, side-on. So it can label new places for us.
+- Mac: M1 Max, 64 GB. Nothing for training is installed.
+
+## Plan (draft 2, before review)
+
+**Stage A, test clips first.** Six places or camera spots: other light, floor, distance, clutter, one with dark things in view. In each: empty photo, then standing, sitting and lying; in each pose a person turns the dog by hand to four directions, so few moves are needed. Two spots are kept for testing only and never trained on. Also clips without the dog, with a person, a cat and dark bags.
+
+**Stage B, no training.** Run a ready-made detector on all clips. Ready-made models know people and cats: use that to refuse a move while a hand or the cat is in the picture. Measure how often it finds the robot at all.
+
+**Stage C, train.** A small outlining model on outlines from today's check, each sheet of labels looked at by eye, with the dog pasted onto other backgrounds. Then name the pose from the cut-out dog with a small classifier that may say "unsure".
+
+**Stage D, side by side.** Both checks run during normal sessions; only the old one decides. Switch when, on the two unseen spots: no wrong pose name that lasts 0.7 s, "unsure" in at most 1 of 10 resting poses, at least 10 pictures a second on the Mac. Before every move the dog's own report must agree as well.
+
+**Stage E, the dog's own camera and distance sensor.**
+1. Measure the 4x4 distance sensor: delay, rate, black mat, shiny floor, glass, a cat-sized thing, the edge of a step.
+2. A stop on the dog itself from that sensor: refuse or end a walk. No Mac, no Wi-Fi, no learned model.
+3. Only watching: free floor drawn over the dog's video, from a depth model. Scale from the distance sensor and from the known height and tilt of the camera.
+4. Stop, look, one short step, stop, look again. Nothing is decided while it walks, so the delay of the video does not matter.
+5. Following shown routes, only after that.
