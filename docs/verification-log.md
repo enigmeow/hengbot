@@ -153,6 +153,13 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 
 - Claude Code 2.1.358 installed for a separate user `claude` without admin rights, with its own checkout in `/home/claude/hengbot`. It starts; nobody has logged in to it yet. For development and diagnostics, not for moving the dog. The simulated-dog tests are very slow there: 7 took 40 s while it was installing.
 
+## 2026-12-31, looking for the silences
+
+- Seen from the dog (by the Claude session there): its computer kept running through the silences, and its Wi-Fi link had not dropped since boot. Wi-Fi, its hotspot and a constant Bluetooth search share one radio.
+- Exact silences in the evening's sessions: 17:34:26, 17:39:06, 17:43:52 and 17:49:06, each 4 to 5 s. Five of eleven recorded sessions that day had one.
+- Test at 18:20 to 18:29, dog plugged in and still, Wi-Fi power saving off: webcam alone, 14 logins alone, both together. No silence; slowest answer 0.46 s.
+- Not explained. Still different in the sessions: the dog unplugged, power saving on, moves and their commands.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
