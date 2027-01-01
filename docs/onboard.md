@@ -41,6 +41,21 @@ Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md]
 - Back to normal by hand: `systemctl stop sirius-quiet`. Check: `systemctl status sirius-quiet`.
 - Install: copy `onboard/sirius-quiet.service` to `/etc/systemd/system/`, then `systemctl daemon-reload`. Do not enable it.
 
+## dogbot: Claude Code on the dog
+
+The boot service `dogbot` (`onboard/dogbot.service`) runs Claude Code as the restricted user `claude` inside tmux, named dogbot and with remote control on. It waits up to 2 minutes for the clock to be corrected, then goes on with the last conversation. Started and reached from the Mac on 2027-01-01; not yet seen starting at a boot.
+
+| Do | Command, as root on the dog |
+|---|---|
+| Look at it or type in it | `runuser -u claude -- tmux attach -t dogbot`; leave with Ctrl-B, then D |
+| Stop until the next boot | `systemctl stop dogbot` |
+| Start or restart | `systemctl restart dogbot` |
+| No longer start at boot | `systemctl disable dogbot` |
+
+- `/exit` inside it ends Claude, and the service starts it again after 15 s.
+- tmux is the only package added (`apt-get install --no-install-recommends tmux`). Nothing else was upgraded.
+- It must not move the dog. Its own rules are in `/home/claude/.claude/CLAUDE.md` on the dog.
+
 ## On the dog, as root
 
 | Do | Command |
