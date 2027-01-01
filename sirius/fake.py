@@ -17,6 +17,8 @@ class FakeRobot:
         self.action_seconds, self.calls = action_seconds, []
         self.playing_until, self.mode, self.paused = 0, "ground", False
         self.file, self.gravity = "", 10.0
+        self.lean = lambda: 0.0  # radians its body really leans beyond what it was told
+        self.distances = [[{"distance_mm": 400 - 100 * row, "valid": True} for _ in range(4)] for row in range(4)]
         self.cancel_seconds = 0  # the real robot can take 2 to 3 seconds to stop
         self.sway = 0  # moves on its own by this much while its status says idle, until paused
         self.sways_when_paused = False
@@ -74,7 +76,8 @@ class FakeRobot:
             "motor/temperature": self.legs,
             "motor/mode": {"current_mode": self.motor_mode},
             "action/status": {"is_playing": time.monotonic() < self.playing_until, "file_path": self.file},
-            "sensor/imu": {"linear_acceleration": {"x": 0, "y": 0, "z": self.gravity}},
+            "sensor/imu": self._imu(),
+            "sensor/tof": {"distances_2d": self.distances},
             "transform/status": self._transform(),
             "action/list": json.loads(ACTIONS.read_text())["data"],
         }.get(path)
@@ -131,6 +134,10 @@ class FakeRobot:
             side = ("front" if "Front" in leg else "back") + ("_left" if "Left" in leg else "_right")
             feet[side] = {axis: pose[f"{leg} {axis}"] for axis in "xyz"}
         return {"body": {k[5:]: v for k, v in pose.items() if k.startswith("body ")}, "head": {}, "foot_points": feet}
+
+    def _imu(self):
+        pitch = self.pose()["body pitch"] + self.lean()
+        return {"linear_acceleration": {"x": self.gravity * math.sin(pitch), "y": 0, "z": self.gravity * math.cos(pitch)}}
 
     def _begin(self, name):
         pair = next((pair for pair, file in TRANSITIONS.items() if file == name), None)

@@ -123,7 +123,7 @@ def main():
             say("the dog and the camera did not agree on a pose, so I did nothing")
             return 1
         say(f"starting from: {rest}")
-        ready = dog.prepare()
+        ready = dog.prepare(resume=True) if onboard else dog.prepare()  # the camera has just agreed with the dog
         if both and ready.status == DONE:  # only now: with its own behaviour on, it might react to faces
             film = film_dog(watcher, own)
             say("the dog's camera is recording")

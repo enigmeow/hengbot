@@ -269,6 +269,14 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - The last camera check said "unsure", rightly: the blanket behind the dog had slid down while the dog lay still.
 - Not tested yet: standing up from lying, and a real refusal.
 
+## 2027-01-01, stricter check before standing up without a restart (simulated dog only)
+
+- Two reviews found that `Controller.resume` compared only the pose the dog was told to hold. On the pretend dog, the old code stood up a dog that had been tipped by 8 degrees, and one whose mode had been changed.
+- Now it also compares the measured tilt and both modes, and a program has to ask for it. A tilt that is not a number stops it too.
+- The helper also reports tilt, the 4x4 distance sensor and the battery current, so that every session records them.
+- In the two old logs with tilt (245 readings, dog swaying), measured and commanded pitch differed by 0.5 and 1.6 degrees on average, single readings by up to 6.7, roll by up to 10.
+- All tests pass. **Not installed on the dog.** Not known: how much the real tilt drifts while it sits or lies for a long time, whether the motor mode changes by itself, and how long the distance sensor takes to answer.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

@@ -37,13 +37,13 @@ Researched 2027-01-01. A plan, nothing built yet. What exists today: [vision-pla
 
 Simplest first. A trained model is now the last resort, not the start.
 
-**0. Close gaps in our own code.** `Controller.resume` (standing up without a restart) compares only the commanded pose, plus "not tipped more than about 66 degrees".
+**0. Close gaps in our own code.** *Written and tested on the pretend dog 2027-01-01, not installed on the dog.* `Controller.resume` (standing up without a restart) compares only the commanded pose, plus "not tipped more than about 66 degrees".
 - Save the measured direction of gravity with the pose and compare it, as a median over 1 to 2 s, limit about 5 degrees. Single readings were up to 7 degrees off in tilt and 10 in roll while the dog swayed.
 - Save and compare robot mode and motor mode too. Whether its own behaviour is still paused cannot be read.
 - The helper resumes for any program that says "prepare". Make it something the program must ask for, so that only `tools/watched_session.py`, which asks the camera first, gets it.
 - A dog moved or turned while level still passes. So: if anyone handled the dog, restart it instead. A person stays beside it.
 
-**1. Ask the dog's own sensors.** Add tilt, distance sensor and battery current to what the helper reports (it sends none of them now), so that every session logs them. Then one watched session of stand, sit, lie, stand. Also look on the dog, only reading, for measured leg positions. Question: can the dog tell its three poses without any camera?
+**1. Ask the dog's own sensors.** Add tilt, distance sensor and battery current to what the helper reports so that every session logs them (*written, not installed on the dog*). Then one watched session of stand, sit, lie, stand. Also look on the dog, only reading, for measured leg positions. Question: can the dog tell its three poses without any camera?
 
 **2. Printed markers,** side views first. No training, no empty photo, any background, and a hidden marker means "unsure".
 - Size: the smooth strip on its side is about 50 x 20 mm and curved. So 0.5 to 0.75 inch, not 40 mm. See the table.
@@ -71,7 +71,7 @@ At 1280x720 half an inch is not usable at the back of the mat (28 % straight on 
 **Driving by the dog's own senses** does not depend on 2 to 4:
 
 - **A.** Measure the distance sensor: direction, delay, black mat, shiny floor, glass, something cat-sized, the edge of a step. The first part comes with stage 1.
-- **B.** A stop on the dog itself from that sensor. It must work without Mac and Wi-Fi: the link has gone silent for 2 to 12 s. Before any other driving. It has to subtract the floor it normally sees. It can be tested standing, with an object moved by hand. It only looks forwards, so walking backwards stays unguarded.
+- **B.** A stop on the dog itself from that sensor. It must work without Mac and Wi-Fi: the link has gone silent for 2 to 12 s. Before any other driving. It has to subtract the floor it normally sees. It can be tested standing, with an object moved by hand. It presumably looks forwards, so walking backwards stays unguarded.
 - **C.** Walking forwards on the mat. Our program has only ever walked backwards, and the camera presumably looks forwards.
 - **D.** Only watching: free floor drawn over the dog's video from a depth model. Likely weak spot: a shiny floor seen from about 15 cm up.
 - **E.** Stop, look, one short step, stop, look again.

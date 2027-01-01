@@ -43,14 +43,20 @@ Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md]
 
 ## Standing up after an interrupted session
 
-When a session ends, the helper notes the dog's pose and which run of the vendor's behaviour program is going, in `/run/sirius-helper/left.json`. If the dog then sits or lies, the next session goes on from there without taking over again, so nothing can set off the vendor's reset. It refuses, and sends nothing, if:
+When a session ends, the helper notes how the dog rests and which run of the vendor's behaviour program is going, in `/run/sirius-helper/left.json`. If the dog then sits or lies, the next session can go on from there without taking over again, so nothing can set off the vendor's reset. The program must ask for it (`prepare(resume=True)`); only `tools/watched_session.py` does, after the camera has agreed with the dog. The helper refuses, and sends nothing, if:
 
-- the pose differs by more than 1 mm or 0.02 rad, or the dog does not keep still for 2 s
+- the pose it was told to hold differs by more than 1 mm or 0.02 rad, or the dog does not keep still for 2 s
+- its *measured* tilt differs by more than 5 degrees (median over 1.5 s). The 5 degrees are a first guess
+- its robot mode or motor mode is not the same
 - the vendor's behaviour program was started again, because then it is no longer paused
 - the battery, the leg temperatures or the balance are not good enough to move
 - the last session did not have the dog, or the dog was restarted
 
-After a refusal for a changed pose the note is gone, and only a restart helps. Do not use the app or the control panel in between: they can wake the dog's own behaviour.
+The tilt, the two modes and having to ask are new since 2027-01-01 at noon: tested on the pretend dog only and **not installed on the dog yet**, which still compares just the pose.
+
+**It cannot notice a dog that was moved or turned while level.** If anyone handled the dog, restart it instead.
+
+After a refusal for a change the note is gone, and only a restart helps. Do not use the app or the control panel in between: they can wake the dog's own behaviour.
 
 ## Starting without some vendor programs
 

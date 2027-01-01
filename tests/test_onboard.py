@@ -1,6 +1,8 @@
 """The helper that runs on the dog, here as a separate program beside the pretend dog."""
 import io
+import itertools
 import json
+import math
 import os
 import subprocess
 import sys
@@ -152,6 +154,21 @@ class OnboardTest(unittest.TestCase):
         self.assertEqual(self.fake.calls, [])
         self.assertEqual(sum('"refused"' in line for line in out.getvalue().splitlines()), 3)
 
+    def test_reports_tilt_distances_and_current(self):
+        self.fake.distances[3][1] = {"distance_mm": 0, "valid": False}
+        time.sleep(0.5)
+        state = self.mac.state()
+        self.assertEqual([round(g, 3) for g in state["gravity"]], [0, 0, 10])
+        self.assertEqual(state["distances"], [[400] * 4, [300] * 4, [200] * 4, [100, None, 100, 100]])
+        self.assertEqual(state["current"], -1.2)
+
+    def test_a_broken_distance_sensor_stops_nothing_and_is_not_asked_again(self):
+        asked = []
+        self.fake.fault = lambda path: path == "sensor/tof" and (asked.append(path) or "error")
+        time.sleep(0.8)
+        self.assertEqual((self.mac.state()["distances"], len(asked)), (None, 1))
+        self.assertEqual((self.mac.prepare().status, self.sit().status), (DONE, DONE))
+
     def test_runs_as_a_program(self):
         done = subprocess.run([sys.executable, "-m", "onboard.helper", "--port", str(self.fake.port)], input=json.dumps({"beat": 1, "at": 0}) + "\n",
                               capture_output=True, text=True, timeout=20)
@@ -170,13 +187,13 @@ class GoingOn(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.left, self.program = folder.name + "/left.json", "7 100"
 
-    def session(self, *commands, prepare=True):
+    def session(self, *commands, prepare=True, resume=True):
         """One connection. Returns the status of taking over and of each command."""
         to_read, to_write = os.pipe()
         from_read, from_write = os.pipe()
         files = os.fdopen(to_read), os.fdopen(from_write, "w"), os.fdopen(from_read)
         helper = Helper(Robot("127.0.0.1", self.fake.port), files[0], files[1], self.left,
-                        lambda: self.program, poll=0.02, settle=0.1, takeover=0.2, start_grace=0.5)
+                        lambda: self.program, poll=0.02, settle=0.1, takeover=0.2, start_grace=0.5, weigh=0.2)
         thread = threading.Thread(target=helper.run, daemon=True)
         thread.start()
         self.log, end = [], time.monotonic() + 10
@@ -184,7 +201,7 @@ class GoingOn(unittest.TestCase):
         while not mac.trips:
             self.assertLess(time.monotonic(), end, "no answer")
             time.sleep(0.02)
-        said = [mac.prepare().status] if prepare else []
+        said = [mac.prepare(resume=resume).status] if prepare else []
         for words in commands:
             said.append(mac.run(parse(words)[0], None, identify(self.fake.pose())).status)
         mac.close()
@@ -233,6 +250,53 @@ class GoingOn(unittest.TestCase):
     def test_refuses_a_dog_that_sways(self):
         self.session("sit")
         self.fake.sway, self.fake.sways_when_paused = 3, True
+        self.refused()
+
+    def test_refuses_if_it_leans_differently_though_it_reports_the_same_pose(self):
+        for degrees in (8, -8):
+            with self.subTest(degrees):
+                self.fake.put(STAND)
+                self.fake.lean = lambda: 0.0
+                self.session("sit")
+                self.fake.lean = lambda: math.radians(degrees)
+                self.refused()
+
+    def test_a_tilt_that_is_not_a_number_moves_nothing(self):
+        self.session("sit")
+        sent = len(self.fake.calls)
+        self.fake._imu = lambda: {"linear_acceleration": {"x": math.nan, "y": 0, "z": 8}}
+        self.assertNotIn(DONE, self.session("stand"))
+        self.assertEqual(len(self.fake.calls), sent)
+
+    def test_a_few_jolts_in_the_tilt_do_not_matter(self):
+        self.session("sit")
+        readings = itertools.count()
+        self.fake.lean = lambda: math.radians(0 if next(readings) % 4 else 20)
+        self.assertEqual(self.session("stand"), [DONE, DONE])
+
+    def test_refuses_if_a_mode_was_changed(self):
+        for name, value in (("mode", "ground"), ("motor_mode", 2)):
+            with self.subTest(name):
+                self.fake.put(STAND)
+                self.fake.motor_mode = 1
+                self.session("sit")
+                setattr(self.fake, name, value)
+                self.refused()
+
+    def test_goes_on_only_for_a_program_that_asks_for_it(self):
+        self.session("sit")
+        sent = len(self.fake.calls)
+        self.assertEqual(self.session("stand", resume=False), [REFUSED, REFUSED])
+        self.assertEqual(len(self.fake.calls), sent)
+        self.assertEqual(self.session("stand"), [DONE, DONE])  # nothing was tried, so the note is still good
+
+    def test_refuses_a_note_without_the_tilt(self):
+        self.session("sit")
+        with open(self.left) as file:
+            note = json.load(file)
+        del note["gravity"]
+        with open(self.left, "w") as file:
+            json.dump(note, file)
         self.refused()
 
     def test_too_tired_now_can_try_again_later(self):

@@ -4,7 +4,7 @@ import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-WORKERS = 8
+WORKERS = 16  # they mostly wait, so the processor stays far from busy
 
 
 def names(suite):

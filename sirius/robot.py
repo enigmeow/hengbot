@@ -19,6 +19,11 @@ class Unreachable(RobotError):
     """No usable answer, as opposed to the robot answering with an error."""
 
 
+def upright(gravity):
+    """False on its side or back: only past about 66 degrees."""
+    return gravity[2] > 4
+
+
 class Robot:
     def __init__(self, host=DEFAULT_HOST, port=8088, interface=None, timeout=4):
         self.host, self.port, self.interface, self.timeout = host, port, interface, timeout
@@ -64,17 +69,25 @@ class Robot:
 
     def battery(self):
         """(fraction 0-1, charging). The robot's own charging flag is wrong, so use the current."""
+        charge, current = self.power()
+        return charge, current > 0.05
+
+    def power(self):
+        """(fraction 0-1, current). The current is above 0 while it charges."""
         data = self._call("GET", "battery/status")
         if not math.isfinite(data["current"]):
             raise RobotError("battery/status: the current is not a number")
-        return data["percentage"], data["current"] > 0.05
+        return data["percentage"], data["current"]
 
     def mode(self):
         return self._call("GET", "user/robot-mode")["robot_mode"]
 
     def walking_ready(self):
         """True if the motors are in walking mode. If not, the first walk command plays a reset move instead."""
-        return self._call("GET", "motor/mode")["current_mode"] == 1
+        return self.motor_mode() == 1
+
+    def motor_mode(self):
+        return self._call("GET", "motor/mode")["current_mode"]
 
     def temperatures(self):
         data = self._call("GET", "motor/temperature")
@@ -86,8 +99,21 @@ class Robot:
         return (data["file_path"].rsplit("/", 1)[-1] or "something unnamed") if data["is_playing"] else None
 
     def upright(self):
-        """False if it is on its side or back. Gravity reads about +10 on z when upright."""
-        return self.imu()["linear_acceleration"]["z"] > 4
+        """False if it is on its side or back."""
+        return upright(self.gravity())
+
+    def gravity(self):
+        """[x, y, z], measured. About [0, 0, 10] when level. Single readings jump by several degrees."""
+        felt = self.imu()["linear_acceleration"]
+        felt = [felt[axis] for axis in "xyz"]
+        if not all(map(math.isfinite, felt)):
+            raise RobotError("sensor/imu: the tilt is not a number")
+        return felt
+
+    def distances(self):
+        """Its 4x4 distance sensor: 4 rows of 4 in mm, None where it has no valid reading."""
+        return [[cell["distance_mm"] if cell["valid"] else None for cell in row]
+                for row in self._call("GET", "sensor/tof")["distances_2d"]]
 
     def imu(self):
         return self._call("GET", "sensor/imu")

@@ -6,10 +6,11 @@
 Messages are one JSON object a line. It opens no network port: the Mac reaches the socket through
 an SSH login (onboard/bridge.py). With nobody connected it asks the robot nothing and moves nothing,
 and each connection has to take over the dog again. If the last one left the dog sitting or lying, the next
-may go on from there, but only if nothing has changed since (Helper._take_over). Standard library only, Python 3.10.
+may go on from there, but only if it asks for that and nothing has changed since (Helper._take_over). Standard library only, Python 3.10.
 
 In:  {"beat": n, "at": t}   several times a second, t from the sender's clock
-     {"id": n, "at": t, "do": "prepare"}   {"id": n, "at": t, "do": "run", "command": name, "expected": posture}
+     {"id": n, "at": t, "do": "prepare", "resume": true or false}
+     {"id": n, "at": t, "do": "run", "command": name, "expected": posture}
      {"id": n, "at": t, "do": "walk_back", "seconds": s}   short; it ends early if the Mac goes quiet
      {"stop": true}         always obeyed, however late
 Out: {"state": {...}}   {"log": text}   {"id": n, "status": ..., "reason": ..., "completed": [...]}
@@ -27,7 +28,7 @@ from pathlib import Path
 from sirius.commands import COMMANDS
 from sirius.controller import DONE, FAILED, REFUSED, STANDING_HEIGHT, Controller, Result, WalkBack
 from sirius.poses import identify
-from sirius.robot import Robot, RobotError
+from sirius.robot import Robot, RobotError, upright
 
 from .quiet import find
 
@@ -90,17 +91,23 @@ class Helper:
                 return
 
     def _watch(self):
-        battery, asked = None, 0
+        battery, asked, feels = None, 0, True
         while not self.ended.wait(0.2):
             state = {"beat": self.beat, "finished": self.finished}  # before reading the pose
             try:
                 pose = self.robot.pose()
-                state |= {"pose": pose, "named": identify(pose), "playing": self.robot.playing(), "upright": self.robot.upright()}
-                if time.monotonic() - asked > 5:
-                    battery, asked = {"charge": self.robot.battery()[0], "hottest": max(self.robot.temperatures().values())}, time.monotonic()
+                gravity = self.robot.gravity()
+                state |= {"pose": pose, "named": identify(pose), "playing": self.robot.playing(), "upright": upright(gravity), "gravity": gravity}
+                if time.monotonic() - asked > 2:
+                    charge, current = self.robot.power()
+                    battery, asked = {"charge": charge, "current": current, "hottest": max(self.robot.temperatures().values())}, time.monotonic()
                 state |= battery or {}
             except (RobotError, KeyError, TypeError, ValueError) as exc:
                 state["error"] = str(exc)
+            try:  # only for the record, so it must not get in the way of a move
+                state["distances"] = self.robot.distances() if feels else None
+            except (RobotError, KeyError, TypeError, ValueError):
+                state["distances"], feels = None, False  # not asked again in this session
             self.send({"state": state}, optional=True)
 
     def _work(self):
@@ -118,7 +125,7 @@ class Helper:
         if problem := self.link_problem():
             return Result(REFUSED, problem)
         if message.get("do") == "prepare":
-            return Result(DONE) if self._take_over() else Result(REFUSED, "I could not take over the dog")
+            return Result(DONE) if self._take_over(message.get("resume") is True) else Result(REFUSED, "I could not take over the dog")
         if message.get("do") == "walk_back":
             return self.controller.run(WalkBack(float(message["seconds"])), epoch, "stand")
         command = BY_NAME.get(message.get("command"))
@@ -126,10 +133,15 @@ class Helper:
             return Result(REFUSED, "I don't know that request")
         return self.controller.run([command], epoch, message["expected"])
 
-    def _take_over(self):
-        if not self.left or self.robot.pose()["body tran_z"] >= STANDING_HEIGHT:
+    def _take_over(self, resume):
+        low = self.robot.pose()["body tran_z"] < STANDING_HEIGHT
+        if not low:
             self._forget()
-            return self.controller.prepare()
+        if not (low and resume and self.left):
+            ready = self.controller.prepare()  # refuses a low dog, having sent nothing
+            if ready:
+                self._forget()
+            return ready
         if not self.controller.fit():
             return False
         try:
@@ -138,7 +150,7 @@ class Helper:
             left = None
         self._forget()  # one try: if the dog has changed, its own behaviour may be awake
         if left and left["behaviour"] and left["behaviour"] == self.behaviour():
-            return self.controller.resume(left["pose"])
+            return self.controller.resume(left)
         return self.controller.prepare()  # refuses, and says why
 
     def _forget(self):
@@ -148,10 +160,8 @@ class Helper:
     def _remember(self):
         """If this session had the dog and it rests in a pose we know, let the next one go on from there."""
         try:
-            if self.left and self.controller.ready and self.controller._settled(timeout=5) and self.robot.upright():
-                pose = self.robot.pose()
-                if identify(pose):
-                    self.left.write_text(json.dumps({"pose": pose, "behaviour": self.behaviour()}))
+            if self.left and (rest := self.controller.rest()):
+                self.left.write_text(json.dumps({**rest, "behaviour": self.behaviour()}))
         except (RobotError, OSError, KeyError, TypeError) as exc:
             print(f"could not remember the pose: {exc!r}", file=sys.stderr, flush=True)
 

@@ -6,9 +6,11 @@ Rules learned from a fall on 2026-12-31 (docs/verification-log.md):
 - Never assume the posture. Before every move, compare the robot's pose with the pose that
   move starts from, and refuse if they differ.
 """
+import math
 import threading
 import time
 from dataclasses import dataclass
+from statistics import median
 
 from .commands import plan
 from .poses import STAND, identify, matches, moved
@@ -19,6 +21,7 @@ MAX_MISSED = 3  # failed status checks in a row before giving up; Wi-Fi drops th
 MIN_CHARGE = 0.3
 LEG_SENSORS = ("front_left", "front_right", "back_left", "back_right")
 MAX_LEG_TEMP = 55  # °C. Our own cautious limit, not the vendor's; the hottest seen is 46
+MAX_TILTED = 5  # degrees between two medians; single readings were up to 7 off in tilt and 10 in roll
 STANDING_HEIGHT = 120  # looser than a pose match, because it sways when idle
 HELP = "Switch it off, then on again: it stands up by itself when it starts."
 MAX_WALK = 1.5  # seconds
@@ -26,6 +29,11 @@ WALK_SPEED = 0.45  # a fraction; owners report 0.10 marches in place and 0.45 wa
 WALK_RESEND = 0.3
 WALK_START = 2.5  # seconds for the legs to start moving; the robot accepts walks it then ignores
 DONE, REFUSED, FAILED, STOPPED = "done", "refused", "failed", "stopped"
+
+
+def _between(a, b):
+    """Degrees between two directions."""
+    return math.degrees(math.acos(max(-1, min(1, sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b) or 1)))))
 
 
 class Refused(RobotError):
@@ -58,13 +66,14 @@ class _Job:
 
 
 class Controller:
-    def __init__(self, robot, log=print, poll=0.1, start_grace=2.0, max_action=90, settle=0.7, takeover=2.0, permit=None):
+    def __init__(self, robot, log=print, poll=0.1, start_grace=2.0, max_action=90, settle=0.7, takeover=2.0, weigh=1.5, permit=None):
         """permit() is asked just before every move, and returns a reason to refuse it, or None."""
         self.permit = permit or (lambda: None)
         self.robot, self.log = robot, log
         self.poll, self.start_grace, self.max_action, self.settle = poll, start_grace, max_action, settle
         self.base, self.torques = "", {}
         self.takeover = takeover  # longer, to catch a slow sway at its turning point
+        self.weigh = weigh  # seconds of tilt readings behind one answer, because single ones jump
         self.took_over = False  # we changed its mode or paused its behaviour
         self.ready = False  # and it then stood still, so commands are allowed
         self.epoch = 0  # goes up with every stop
@@ -85,22 +94,50 @@ class Controller:
             return False
         return True
 
+    def rest(self):
+        """How the dog rests now, for a later resume(). None if it is not ours or not at rest in a pose we know."""
+        if not (self.ready and self._settled(timeout=5) and self.robot.upright()):
+            return None
+        now = self._stance()
+        return now if identify(now["pose"]) else None
+
     def resume(self, left):
-        """Go on after our last session, which left the dog sitting or lying in the pose `left`.
+        """Go on after our last session, which left the dog sitting or lying as rest() said.
 
         Sends nothing, because taking over again could set off the robot's own reset. Returns False if the dog is
-        not exactly as we left it: then its own behaviour may be awake, or someone has moved it.
+        not exactly as we left it: then its own behaviour may be awake, or someone has moved it. It cannot notice
+        a dog that was moved or turned while level, so the caller must look at the dog as well.
         """
         self.ready = False
         self.base, self.torques = self.robot.actions()
         if not self.fit():
             return False
-        if identify(left) is None or moved(left, self.robot.pose()) or not self._settled(quiet=self.takeover) \
-                or moved(left, self.robot.pose()):
-            self.log("The dog is not as we left it, so I won't move it. " + HELP)
+        if changed := self._changed(left):
+            self.log(f"The dog is not as we left it ({changed}), so I won't move it. " + HELP)
             return False
         self.took_over = self.ready = True
         return True
+
+    def _changed(self, left):
+        """What is different from rest()'s answer, or None."""
+        if not self._settled(quiet=self.takeover):
+            return "it does not keep still"
+        now = self._stance()
+        if identify(left.get("pose") or {}) is None or moved(left["pose"], now["pose"]):
+            return "its pose"
+        if not left.get("gravity"):
+            return "its tilt was not noted"
+        if (tilted := _between(left["gravity"], now["gravity"])) > MAX_TILTED:
+            return f"it leans {tilted:.0f} degrees differently"
+        return next((f"its {name} mode" for name in ("robot", "motor") if left.get(name) != now[name]), None)
+
+    def _stance(self):
+        felt, end = [], time.monotonic() + self.weigh
+        while time.monotonic() < end or not felt:
+            felt.append(self.robot.gravity())
+            time.sleep(self.poll)
+        return {"gravity": [median(axis) for axis in zip(*felt)], "robot": self.robot.mode(), "motor": self.robot.motor_mode(),
+                "pose": self.robot.pose()}  # the pose last, to notice a move meanwhile
 
     def prepare(self):
         """Take over from the robot's own behaviour. Returns False, having sent nothing, if it can't."""

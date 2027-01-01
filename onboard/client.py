@@ -101,8 +101,10 @@ class Client:
     def ping(self):
         self.state()
 
-    def prepare(self):
-        return self._ask(40, do="prepare")
+    def prepare(self, resume=False):
+        """resume: if the dog sits or lies as our last session left it, go on from there. Only for a program that has
+        also looked at the dog, because the dog cannot tell if it was moved or turned while level."""
+        return self._ask(40, do="prepare", resume=resume)
 
     def run(self, commands, epoch=None, expected=None):
         if epoch is not None and epoch != self.epoch:
