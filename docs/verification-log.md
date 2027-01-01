@@ -309,6 +309,24 @@ Sit, stand, lie down, stand through the new helper: all done, the camera agreed 
 - Battery: 97% at 12:01, 83% at 12:14.
 - Not tested on the real dog: a refusal, and a rest of many minutes.
 
+## 2027-01-01, a box in front of the distance sensor (12:25)
+
+The dog stood still, a person held a shoebox-sized box at roughly these distances. Readings are the nearest one in the upper two rows.
+
+| Box | Reading in mm | Seen |
+|---|---|---|
+| None | 589 to 605 (the door frame) | |
+| 12 inches from the nose | 396 to 397 | 13 of 13 |
+| 9 inches | 264 to 301 | 13 of 13 |
+| 6 inches | 217 to 218 | 13 of 13 |
+| 2 inches | 93 to 114 | 12 of 12 |
+| On the floor, 12 inches from the front feet | 351 to 396 | 13 of 13 |
+| On the floor, 4 inches from the front feet | 81 to 99 | 9 of 9 |
+
+- At nose height it reads roughly 5 to 10 cm more than the distance from the nose, so it probably sits behind the nose. The box was held by hand, so this is not exact.
+- The box never made a standing dog look like a lying one. Lying reads 31 mm in the lowest row with the upper rows clear (over 530); a box fills all rows. Closer than 2 inches, and something low such as a paw or a shoe, were not tried.
+- Only one box was tried; its colour and surface were not noted. Not tried: black, shiny, glass, thin table legs, a cat, the edge of a step, and anything while the dog walks.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

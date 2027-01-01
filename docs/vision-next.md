@@ -71,6 +71,7 @@ At 1280x720 half an inch is not usable at the back of the mat (28 % straight on 
 **Driving by the dog's own senses** does not depend on 2 to 4:
 
 - **A.** Measure the distance sensor: direction, delay, black mat, shiny floor, glass, something cat-sized, the edge of a step. The first part comes with stage 1.
+  *Begun 2027-01-01: a large box was seen in every reading from 12 to 2 inches, and answers take about 5 ms. The other things are still to do.*
 - **B.** A stop on the dog itself from that sensor. It must work without Mac and Wi-Fi: the link has gone silent for 2 to 12 s. Before any other driving. It has to subtract the floor it normally sees. It can be tested standing, with an object moved by hand. It presumably looks forwards, so walking backwards stays unguarded.
 - **C.** Walking forwards on the mat. Our program has only ever walked backwards, and the camera presumably looks forwards.
 - **D.** Only watching: free floor drawn over the dog's video from a depth model. Likely weak spot: a shiny floor seen from about 15 cm up.
