@@ -251,7 +251,7 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - Not a clean comparison: one run, soon after a start, and the signal was much better (-34 dBm against about -60). Runs at -47 dBm the day before still had 3 to 4 silences a minute, so the signal alone does not explain it. To be repeated.
 - Load some minutes later: 7 to 9, much as before. The shorter list makes the start lighter, not clearly the running dog.
 - Bluetooth is still switched on and discoverable, but no longer searches.
-- Moves at 08:51 through the helper: sit and stand done, camera and dog agreed. Lie down was carried out properly too, but the camera said "unsure" and the session stopped itself as designed. The dog stood much closer to the camera than before and turned towards it: lying, it was 0.54 of the picture high instead of 0.36. The limits in `vision/pose.py` only fit the farther spot. Checked again on the saved film, the lying dog was even named "standing", so the camera alone must never decide.
+- Moves at 08:51 through the helper: sit and stand done, camera and dog agreed. Lie down was carried out properly too, but the camera said "unsure" and the session stopped itself as designed. The dog stood much closer to the camera than before and turned towards it: lying, it was 0.54 of the picture high instead of 0.36. The limits in `vision/pose.py` only fit the farther spot. Checked again on the saved film, the lying dog was even named "standing", so the camera alone must never decide. Back at the farther spot, the camera named it "lying" at once (0.33 high). It could not be made to stand again, because a session only starts from standing; nothing was sent, and it stayed lying.
 
 ## Open questions
 

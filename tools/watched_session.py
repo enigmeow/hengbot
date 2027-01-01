@@ -111,7 +111,7 @@ def main():
             (charge, _), hottest = robot.battery(), max(robot.temperatures().values())
         say(f"battery {charge:.0%}, hottest leg {hottest} °C")
         if not wait_for_standing(robot, eyes):
-            say("the dog and the camera did not both say standing, so I did nothing")
+            say("the dog and the camera did not both say standing, so I did nothing. A session can only start standing")
             return 1
         ready = dog.prepare()
         if ready.status == DONE if onboard else ready:
