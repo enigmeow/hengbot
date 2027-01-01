@@ -28,20 +28,41 @@ Researched 2027-01-01. A plan, nothing built yet. What exists today: [vision-pla
 - About 45 films, all in one room with the same blanket, and 20 logs of the dog's readings, 6 of them with sitting. Too little variety to train or to test a model for other places.
 - **The pose the dog reports is the one it was told to take, not a measurement.** 222 readings in one sit were identical. It cannot show that the dog slipped, was lifted or was turned.
 - **The tilt sensor does measure the body.** In the one session with a stretch it read a lean of about 30 degrees when 29 were commanded (opposite sign). Sitting is commanded at 35 degrees. Lying and standing are both level, so tilt cannot tell those two apart. No sit or lie has been logged with it yet.
-- The 4x4 distance sensor has never been logged in a session. Which way it points is not known.
+- The 4x4 distance sensor has never been logged in a session. When standing, its last rows gave the shortest distances, probably the floor. If so, they follow the body's height and could tell standing from lying.
 - The vendor says the motors have position encoders. REST does not offer the values. Whether a ROS topic on the dog does is not known.
-- `vision/markers.py` finds printed markers and measures height and tilt. Tested on drawn scenes only. On our films the dog is 430 to 580 of 1280 pixels wide, so a 40 mm marker should be large enough.
+- `vision/markers.py` finds printed markers and measures height and tilt. Tested on drawn scenes only, and only for side views with the head left: it is flat 2D arithmetic.
 - Today's check names a pose only side-on, head left, at one distance. It cannot label other views.
 
-## Plan (draft 3, after a first review)
+## Plan (draft 4, after two reviews)
 
 Simplest first. A trained model is now the last resort, not the start.
 
-**0. Close a gap in our own code.** `Controller.resume` (standing up without a restart) compares only the commanded pose, plus "not tipped more than about 66 degrees". Save the measured direction of gravity with the pose and require it within a few degrees. A dog turned or moved while level still passes, so only `tools/watched_session.py`, which asks the camera first, may use it, with a person beside the dog. Today nothing else does.
+**0. Close gaps in our own code.** `Controller.resume` (standing up without a restart) compares only the commanded pose, plus "not tipped more than about 66 degrees".
+- Save the measured direction of gravity with the pose and compare it, as a median over 1 to 2 s, limit about 5 degrees. Single readings were up to 7 degrees off in tilt and 10 in roll while the dog swayed.
+- Save and compare robot mode and motor mode too. Whether its own behaviour is still paused cannot be read.
+- The helper resumes for any program that says "prepare". Make it something the program must ask for, so that only `tools/watched_session.py`, which asks the camera first, gets it.
+- A dog moved or turned while level still passes. So: if anyone handled the dog, restart it instead. A person stays beside it.
 
-**1. Ask the dog's own sensors.** One watched session of stand, sit, lie, stand, logging tilt and the distance sensor. Look on the dog, only reading, for measured leg positions. Question: can the dog tell its three poses without any camera?
+**1. Ask the dog's own sensors.** Add tilt, distance sensor and battery current to what the helper reports (it sends none of them now), so that every session logs them. Then one watched session of stand, sit, lie, stand. Also look on the dog, only reading, for measured leg positions. Question: can the dog tell its three poses without any camera?
 
-**2. Printed markers.** One on each side of the body, one on its back, one on the mat. No training, no empty photo, any background, and a hidden marker means "unsure". First check by hand, with the dog switched off, that they are found at different places, angles and light.
+**2. Printed markers,** side views first. No training, no empty photo, any background, and a hidden marker means "unsure".
+- Size: the smooth strip on its side is about 50 x 20 mm and curved. So 0.5 to 0.75 inch, not 40 mm. See the table.
+- Film at 1920x1080 (the webcam gives it at about 29 pictures a second; we have used 1280x720).
+- Matte, flat, with a white edge. Accept only our own numbers: small simple markers are also "found" in clutter.
+- One on the body and one on each upper leg on that side: the angle between them might tell standing from lying without a marker on the floor. An idea, untested.
+- Other directions need a calibrated camera and 3D arithmetic per marker. Front and rear views will often be "unsure".
+- First check by hand, with the dog switched off.
+
+Found in 25 tries each, drawn into a saved picture with blur, noise and compression, seen straight on / turned 45 / turned 60 degrees. Real prints will do worse. Size is the whole sticker with its white edge.
+
+| 1920x1080 | 0.5 inch | 0.75 inch | 1 inch |
+|---|---|---|---|
+| 4x4, dog at the back of the mat | 96 / 76 / 16 % | 100 / 100 / 92 % | 100 / 100 / 100 % |
+| 4x4, nearer | 96 / 100 / 72 % | 100 / 100 / 100 % | 100 / 100 / 100 % |
+| AprilTag 36h11 (stricter), back | 100 / 48 / 0 % | 100 / 100 / 96 % | 100 / 100 / 100 % |
+| AprilTag 36h11, nearer | 100 / 100 / 48 % | 100 / 100 / 100 % | 100 / 100 / 100 % |
+
+At 1280x720 half an inch is not usable at the back of the mat (28 % straight on for 4x4).
 
 **3. Test both together** in two places not used for tuning. Count placements, not pictures: pictures of one resting dog are not independent. Also include cases that must give "unsure": dog on its side, held, half-way, partly hidden, a hand or cat in front. Pass: no wrong name at all. With 24 placements that only shows an error rate under about 12%, so a person stays beside the dog.
 
@@ -50,7 +71,7 @@ Simplest first. A trained model is now the last resort, not the start.
 **Driving by the dog's own senses** does not depend on 2 to 4:
 
 - **A.** Measure the distance sensor: direction, delay, black mat, shiny floor, glass, something cat-sized, the edge of a step. The first part comes with stage 1.
-- **B.** A stop on the dog itself from that sensor. It must work without Mac and Wi-Fi: the link has gone silent for 2 to 12 s. Before any other driving.
+- **B.** A stop on the dog itself from that sensor. It must work without Mac and Wi-Fi: the link has gone silent for 2 to 12 s. Before any other driving. It has to subtract the floor it normally sees. It can be tested standing, with an object moved by hand. It only looks forwards, so walking backwards stays unguarded.
 - **C.** Walking forwards on the mat. Our program has only ever walked backwards, and the camera presumably looks forwards.
 - **D.** Only watching: free floor drawn over the dog's video from a depth model. Likely weak spot: a shiny floor seen from about 15 cm up.
 - **E.** Stop, look, one short step, stop, look again.
