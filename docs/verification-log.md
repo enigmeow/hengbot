@@ -372,7 +372,7 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 - The first try did not count: a tape measure on the mat joined the box and the dog into one outline, the webcam check found no pose, and the step was never requested.
 - Then one step of 1 second toward the box, from 496 mm (13:48). It ran its full time and ended by itself on time, 462 mm from the box. **The distance stop did not act and did not have to**: nothing came nearer than 450 mm. Joints, dog and webcam agreed on standing before and after.
 - By the webcam it went forward about 4 cm, by the sensor 3.5 cm, and turned about 4 degrees right. For the first half second the legs move but the dog does not get forward; after that it does roughly 8 cm a second. So a step of 1 second covers hardly more than one of half a second (3 cm by the webcam at 12:55).
-- The pretend dog walks at full speed at once, so it promised a stop that the real dog did not need. Do not use it to predict distances.
+- The pretend dog walks at full speed at once, so it promised a stop that the real dog did not need. To predict distances, set its `lag` to 0.5 and its `pace` to 80.
 - Within steps of 1 second the check before each step does most of the work. The stop during a walk matters for longer walks.
 - **Then the distance stop acted during a walk, for the first time on the real dog** (13:52). One step of up to 1 second from 462 mm: at 436 mm the dog ended the walk by itself and came to rest at 425 mm, upright, all three agreeing on standing. It had walked about 4.5 cm by the webcam. The step was nearly over by then, so this shows that the stop works, not how much it saves.
 - Asked again from 426 mm, it refused and stayed still (joints within 5 steps, heading the same).

@@ -80,7 +80,8 @@ At 1280x720 half an inch is not usable at the back of the mat (28 % straight on 
 - **F.** Keep it on course (the user's idea: it turns a little while it walks). Pick a target in the dog's own picture, take one step, stand still, find the target again, and turn by the difference before the next step. Two sources:
   - *How much did it turn?* Its own sense of direction. It held within 0.1 degrees over a session at rest, with one odd reading of 3 degrees. The helper reports it as `heading`, so every walk will show the drift per step.
   - *Where is the target?* Its camera, because a heading says nothing about a step to the side. Tried on one saved film: between two looks from the same posture the target was found again (about 120 agreeing points, same result there and back). After sitting or lying down it mostly was not, because something close hid it, and the check said so each time. On made-up turns of 2 to 30 degrees it was off by 1.8 degrees at most, assuming a 70 degree wide view. Not tried: a real step.
-  - Needed for it: short turns on the spot (`/gait/move/turn-left` and `-right`), never used by us so far.
+  - Needed for it: short turns on the spot (`/gait/move/turn-left` and `-right`). *Written 2027-01-01, pretend dog only.* The dog guards each turn itself: 1 second at most, it ends after 45 degrees, with something nearer than 250 mm to its distance sensor, if it tips, or if the Mac goes quiet. The Mac asks for a short turn, lets it stand still, reads the heading, and corrects, until it is within 3 degrees (`face` in `tools/watched_session.py`). If it turns the wrong way, the session ends.
+  - First on the real dog: does left turn it left, how many degrees does half a second give, and does it stay in its place?
 
 ## Ideas dropped
 

@@ -58,7 +58,7 @@ class Watched:
         result = self._run(command, epoch)
         if result.status != DONE:
             self.over = result.reason or result.status
-        name = f"walk {command.direction} {command.seconds} s" if isinstance(command, Walk) else command.name
+        name = f"{command.name} {round(command.seconds, 2)} s" if isinstance(command, Walk) else command.name
         self.log(f"  {name}: {result.status}{', ' + result.reason if result.reason else ''}")
         return result
 

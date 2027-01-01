@@ -20,7 +20,9 @@ class FakeRobot:
         self.lean = lambda: 0.0  # radians its body really leans beyond what it was told
         self.ahead, self.floor = 2047, 220  # mm its distance sensor sees: something in front of it, and the floor
         self.walking_to, self.pace = None, 300  # mm a second
-        self.heading = 0.0  # degrees, left is positive
+        self.heading, self.turn_rate = 0.0, 40  # degrees, left is positive, and degrees a second. The rate is a guess
+        self.swing = 5  # degrees its heading goes to and fro while the legs move, as seen on 2027-01-01
+        self.lag = 0  # seconds the legs move before it gets anywhere. About 0.5 on the real one, which then does 80 mm a second
         self.distances, self.distance_age = None, 1  # to answer with exactly these, and how old they are in ms
         self.picture, self.pictured = None, 0
         self.every, self.pictures = 0.086, 0  # seconds between new pictures, measured 2027-01-01; some took 0.24
@@ -98,7 +100,7 @@ class FakeRobot:
                     return {}  # the real robot also says "success" when it ignores a request
                 self.file = body["file_path"]
                 self._begin(self.file.rsplit("/", 1)[-1])
-            elif path in ("gait/move/backward", "gait/move/forward"):
+            elif path in ("gait/move/backward", "gait/move/forward", "gait/move/turn-left", "gait/move/turn-right"):
                 self.walking_to = path.rsplit("/", 1)[-1]
                 if self.motor_mode != 1:  # the real robot plays its reset move instead of walking
                     self.motor_mode, self.resets = 1, self.resets + 1
@@ -108,7 +110,7 @@ class FakeRobot:
                     self.walking_since = self.walking_since or time.monotonic()
             elif path == "gait/stop":
                 if self.walking_since:
-                    self.ahead = self._ahead(self.coast)
+                    self.ahead, self.heading = self._ahead(self.coast), self._facing(self.coast)
                     self.walked.append(max(0, time.monotonic() - self.walking_since))
                     if time.monotonic() < self.resetting:
                         self.unsafe.append(("reset", "stopped"))
@@ -148,10 +150,19 @@ class FakeRobot:
             feet[side] = {axis: pose[f"{leg} {axis}"] for axis in "xyz"}
         return {"body": {k[5:]: v for k, v in pose.items() if k.startswith("body ")}, "head": {}, "foot_points": feet}
 
+    def _under_way(self, more=0):
+        """Seconds it has been getting somewhere."""
+        return max(0, time.monotonic() - self.walking_since - self.walk_delay - self.lag + more) if self.walking_since else 0
+
     def _ahead(self, more=0):
         """Where the thing in front is by now."""
-        walked = max(0, time.monotonic() - self.walking_since - self.walk_delay + more) if self.walking_since else 0
-        return self.ahead - self.pace * walked * (1 if self.walking_to == "forward" else -1) if self.ahead < 2047 else 2047
+        way = {"forward": 1, "backward": -1}.get(self.walking_to, 0)
+        return self.ahead - self.pace * self._under_way(more) * way if self.ahead < 2047 else 2047
+
+    def _facing(self, more=0):
+        """Its heading by now, without the swinging, from -180 to 180 as the real one reports it."""
+        way = {"turn-left": 1, "turn-right": -1}.get(self.walking_to, 0)
+        return (self.heading + self.turn_rate * self._under_way(more) * way + 180) % 360 - 180
 
     def _distances(self):
         """As the real one did with a box: a thing in front fills every row, also where the floor was."""
@@ -174,7 +185,8 @@ class FakeRobot:
 
     def _imu(self):
         pitch = self.pose()["body pitch"] + self.lean()
-        half = math.radians(self.heading) / 2
+        swing = self.swing * math.sin(time.monotonic() * 13) if self._under_way() else 0  # two steps take about 0.47 s
+        half = math.radians(self._facing() + swing) / 2
         return {"linear_acceleration": {"x": self.gravity * math.sin(pitch), "y": 0, "z": self.gravity * math.cos(pitch)},
                 "orientation": {"w": math.cos(half), "x": 0, "y": 0, "z": math.sin(half)}}
 

@@ -34,6 +34,11 @@ def _heading(turned):
         return None
 
 
+def turned(before, after):
+    """Degrees from one heading to another, the short way round. Left is positive."""
+    return (after - before + 180) % 360 - 180
+
+
 class Robot:
     def __init__(self, host=DEFAULT_HOST, port=8088, interface=None, timeout=4):
         self.host, self.port, self.interface, self.timeout = host, port, interface, timeout
@@ -160,7 +165,7 @@ class Robot:
         self._call("POST", "user/robot-mode", {"robot_mode": mode})
 
     def walk(self, direction, speed):
-        """"forward" or "backward". Can go on until stop(), or end by itself: resend it, and always stop it."""
+        """"forward", "backward", "turn-left" or "turn-right". Can go on until stop(), or end by itself: resend it, and always stop it."""
         self._call("POST", f"gait/move/{direction}", {"speed": speed})
 
     def play(self, path, torque):

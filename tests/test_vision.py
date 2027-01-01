@@ -300,6 +300,12 @@ class StepForward(unittest.TestCase):
         for words in ("forward 1.1", "forward 0", "forward nan", "forward far", "forward 1 1", "sit", "center"):
             self.assertIsNone(step_length(words), words)
 
+    def test_turns_are_given_in_degrees(self):
+        from tools.watched_session import turn_degrees
+        self.assertEqual([turn_degrees(w) for w in ("turn left 10", "turn right 7.5")], [10, -7.5])
+        for words in ("turn left", "turn left 31", "turn left 0", "turn left nan", "turn right -5", "turn back 5", "forward 1"):
+            self.assertIsNone(turn_degrees(words), words)
+
     def test_refuses_near_the_edge_or_unseen(self):
         for place in (0.3, None):
             self.assertEqual(self.step(place), "refused")

@@ -11,8 +11,8 @@ may go on from there, but only if it asks for that and nothing has changed since
 In:  {"beat": n, "at": t}   several times a second, t from the sender's clock
      {"id": n, "at": t, "do": "prepare", "resume": true or false}
      {"id": n, "at": t, "do": "run", "command": name, "expected": posture}
-     {"id": n, "at": t, "do": "walk_backward" or "walk_forward", "seconds": s}
-                            short; it ends early if the Mac goes quiet or, forwards, if something is in the way
+     {"id": n, "at": t, "do": "walk_" and "backward", "forward", "turn-left" or "turn-right", "seconds": s}
+                            short; it ends early if the Mac goes quiet or, except backwards, if something is in the way
      {"stop": true}         always obeyed, however late
 Out: {"state": {...}}   {"log": text}   {"id": n, "status": ..., "reason": ..., "completed": [...]}
 """
@@ -27,7 +27,7 @@ import time
 from pathlib import Path
 
 from sirius.commands import COMMANDS
-from sirius.controller import DONE, FAILED, REFUSED, STANDING_HEIGHT, Controller, Result, WalkBack, WalkForward
+from sirius.controller import DONE, FAILED, REFUSED, STANDING_HEIGHT, Controller, Result, TurnLeft, TurnRight, WalkBack, WalkForward
 from sirius.joints import name
 from sirius.poses import identify
 from sirius.robot import Robot, RobotError, upright
@@ -39,6 +39,7 @@ QUIET = 1.0  # seconds without a fresh beat before new moves are refused
 SILENT = 10.0  # seconds without any message before a dead connection is dropped
 SLOW = 0.5  # seconds for an answer from the distance sensor, before we stop asking for it
 LATE = 1.0  # commands that took this much longer than usual to arrive are refused
+WALKS = {"walk_" + walk.direction: walk for walk in (WalkBack, WalkForward, TurnLeft, TurnRight)}
 BY_NAME = {c.name: c for c in COMMANDS}
 BEHAVIOUR = "/robot_behavior_controller_node"
 JOINTS = Path("/run/sirius-joints/now.json")  # written by onboard/joints.py
@@ -155,7 +156,7 @@ class Helper:
             return Result(REFUSED, problem)
         if message.get("do") == "prepare":
             return Result(DONE) if self._take_over(message.get("resume") is True) else Result(REFUSED, "I could not take over the dog")
-        if walk := {"walk_backward": WalkBack, "walk_forward": WalkForward}.get(message.get("do")):
+        if walk := WALKS.get(message.get("do")):
             walking = self.left and self.left.with_name("walking")  # for ExecStopPost in sirius-helper.service
             if walking:
                 walking.touch()

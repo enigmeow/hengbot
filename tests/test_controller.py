@@ -3,10 +3,10 @@ import time
 import unittest
 
 from sirius.commands import TRANSITIONS, parse
-from sirius.controller import CLEAR, DONE, FAILED, REFUSED, STOPPED, Controller, WalkBack, WalkForward
+from sirius.controller import CLEAR, DONE, FAILED, REFUSED, STOPPED, Controller, TurnLeft, TurnRight, WalkBack, WalkForward
 from sirius.fake import FakeRobot
 from sirius.poses import LIE, POSES, SIT, STAND, identify
-from sirius.robot import Robot, RobotError
+from sirius.robot import Robot, RobotError, turned
 
 SIT_DOWN, LIE_DOWN, GET_UP = TRANSITIONS[STAND, SIT], TRANSITIONS[STAND, LIE], TRANSITIONS[LIE, STAND]
 
@@ -303,6 +303,74 @@ class Walking(ControllerTest):
         self.fake.fault = fault
         self.assertEqual(self.walk().status, DONE)
         self.assertIsNone(self.fake.walking_since)
+
+
+class Turning(ControllerTest):
+    """On the spot. The dog limits every turn itself, by time and by its own sense of direction."""
+
+    def turn(self, turn):
+        before = self.fake.heading
+        return self.dog.run(turn, None, STAND), turned(before, self.fake.heading)
+
+    def moves(self):
+        return {path for path, _ in self.fake.calls if path.startswith("gait/move")}
+
+    def test_both_ways(self):
+        for turn, way in ((TurnLeft(0.5), 1), (TurnRight(0.5), -1)):
+            with self.subTest(turn.direction):
+                self.fake.calls.clear()
+                result, degrees = self.turn(turn)
+                self.assertEqual((result.status, self.moves()), (DONE, {"gait/move/" + turn.direction}))
+                self.assertTrue(10 < degrees * way < 40, degrees)
+                self.assertEqual((self.fake.walking_since, self.fake.mode), (None, "desktop"))
+
+    def test_degrees_across_the_back(self):
+        self.assertEqual([turned(a, b) for a, b in ((10, 30), (30, 10), (170, -170), (-170, 170))], [20, -20, 20, -20])
+        self.fake.heading = 175
+        self.assertTrue(10 < self.turn(TurnLeft(0.5))[1] < 40)
+
+    def test_only_short_ones(self):
+        for seconds in (0, 1.1, float("nan")):
+            self.assertEqual(self.turn(TurnLeft(seconds))[0].status, REFUSED)
+        self.assertEqual(self.moves(), set())
+
+    def test_turning_much_further_than_expected_ends_it(self):
+        self.fake.turn_rate = 200
+        result, degrees = self.turn(TurnRight(1))
+        self.assertEqual(result.status, FAILED)
+        self.assertIn("degrees", result.reason)
+        self.assertLess(abs(degrees), 100)  # a whole second would be about 180
+
+    def test_may_turn_away_from_what_stops_a_walk(self):
+        self.fake.ahead = CLEAR - 50
+        self.assertEqual(self.dog.run(WalkForward(0.5), None, STAND).status, REFUSED)
+        self.assertEqual(self.turn(TurnLeft(0.5))[0].status, DONE)
+        self.assertEqual(self.fake.ahead, CLEAR - 50)
+
+    def test_not_with_something_right_at_its_nose(self):
+        for near in (130, 220):
+            with self.subTest(near):
+                self.fake.ahead = near
+                result = self.turn(TurnLeft(0.5))[0]
+                self.assertEqual((result.status, self.moves()), (REFUSED, set()))
+                self.assertIn("won't turn left", result.reason)
+
+    def test_something_that_appears_ends_it(self):
+        def appear():
+            while not self.fake.walking_since:
+                time.sleep(0.005)
+            time.sleep(0.25)
+            self.fake.ahead = 120
+        threading.Thread(target=appear, daemon=True).start()
+        result = self.turn(TurnLeft(1))[0]
+        self.assertEqual(result.status, FAILED)
+        self.assertIn("in front", result.reason)
+
+    def test_the_reset_move_never_turns_it(self):
+        self.fake.motor_mode = 0
+        self.assertEqual(self.turn(TurnLeft(0.5))[0].status, DONE)
+        self.assertEqual((self.fake.calls[[p.startswith("gait/move") for p, _ in self.fake.calls].index(True)][0], self.fake.unsafe),
+                         ("gait/move/backward", []))
 
 
 class WalkingForward(ControllerTest):

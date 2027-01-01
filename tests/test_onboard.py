@@ -17,7 +17,7 @@ from onboard.client import Client
 from onboard.helper import Helper
 from onboard.joints import Wish
 from sirius.commands import TRANSITIONS, parse
-from sirius.controller import DONE, FAILED, REFUSED, Controller, WalkBack, WalkForward
+from sirius.controller import DONE, FAILED, REFUSED, Controller, TurnLeft, TurnRight, WalkBack, WalkForward
 from sirius.fake import FakeRobot
 from sirius.joints import POSTURES
 from sirius.robot import Robot
@@ -94,6 +94,23 @@ class OnboardTest(unittest.TestCase):
         self.assertEqual((result.status, self.fake.walking_since), (FAILED, None))
         self.assertIn("in front", result.reason)
         self.assertEqual(self.mac.run(WalkForward(0.4)).status, REFUSED)
+
+    def test_turns_by_degrees(self):
+        """tools/watched_session.py: short turns, measured at rest in between, until it faces the right way."""
+        from tools.watched_session import face
+
+        class Session:
+            run = staticmethod(lambda turn: self.mac.run(turn, None, STAND))
+        self.mac.prepare()
+        for rate, lag, wanted in ((40, 0.3, 15), (25, 0.2, -20)):
+            with self.subTest(wanted):
+                self.fake.turn_rate, self.fake.lag, self.fake.heading = rate, lag, 178
+                self.assertEqual(face(Session, self.mac, self.log.append, wanted).status, DONE, self.log)
+                self.assertLess(abs((self.fake.heading - 178 - wanted + 180) % 360 - 180), 4)
+        self.fake.turn_rate = -40
+        result = face(Session, self.mac, self.log.append, 15)
+        self.assertEqual(result.status, FAILED)
+        self.assertIn("wrong way", result.reason)
 
     def test_works_with_the_camera_check(self):
         self.mac.prepare()

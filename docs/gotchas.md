@@ -13,6 +13,7 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 - **The dog's ROS programs use channel 71 (`ROS_DOMAIN_ID`), only inside the dog, and settings in `/root/cyclonedds.xml`.** An SSH login as root gets all that by itself, a service does not. Without it a program starts and hears nothing. See `onboard/joints-dds.xml`.
 - **systemd hides the folder of a service with `DynamicUser` and `RuntimeDirectoryPreserve` from all others** (`/run/private`). A file there cannot signal another service. A container without systemd does not show this.
 - **Anything on the mat that touches or passes behind the dog in the webcam picture becomes part of its outline**, and the webcam check then names no pose. A box well apart from it is fine.
+- **While it walks, its heading swings by about 5 degrees.** At rest it is steady to 0.1. So measure a turn only when it stands still.
 - **Measured joints at rest do not change at all**, for 44 s in one recording. Judge whether they are fresh by the whole block of 85 numbers.
 - **`data_age_ms` of the distance sensor is the age of the message, not of the picture.** A stuck sensor looks fresh. Compare pictures: real ones never repeat exactly.
 - **The distance sensor says `valid` for 2047, which means nothing in range.** Its lower two rows see the floor and jump while the dog sways. A bigger thing in front hides the floor in them.

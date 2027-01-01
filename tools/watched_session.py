@@ -9,6 +9,9 @@
 "forward" is one short step forwards, also with --onboard: the dog's distance sensor must see free space, and the
 dog itself ends the step if something comes too close. "forward 1" is a step of 1 second, the longest allowed.
 
+"turn left 10" or "turn right 10", also with --onboard, turns on the spot by about so many degrees, at most 30: a short
+turn, stand still, measure, correct. The camera knows the dog only from the side, so do not turn it far from there.
+
 --dog-camera, with --onboard, also saves the dog's own video and puts both side by side. No sound.
 
 It can also start with the dog sitting or lying, if our last session through the helper left it like that.
@@ -21,14 +24,15 @@ import sys
 import threading
 import time
 from pathlib import Path
+from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2
 
 from sirius.commands import STOP, parse
-from sirius.controller import DONE, FAILED, REFUSED, Controller, Result, WalkBack, WalkForward
+from sirius.controller import DONE, FAILED, REFUSED, Controller, Result, TurnLeft, TurnRight, WalkBack, WalkForward
 from sirius.poses import identify
-from sirius.robot import Robot, RobotError
+from sirius.robot import Robot, RobotError, turned
 from sirius.watched import SEEN_AS, Watched
 from vision.__main__ import EMPTY, FOLDER
 from vision.camera import CameraError
@@ -87,6 +91,53 @@ def step_length(words):
     return seconds if name == "forward" and 0 < seconds <= WalkForward.most else None
 
 
+def turn_degrees(words):
+    """Degrees of a "turn left 10", left is positive. None for anything else."""
+    try:
+        turn, side, degrees = words.split(" ")
+        way, degrees = {"left": 1, "right": -1}[side], float(degrees)
+    except (ValueError, KeyError):
+        return None
+    return way * degrees if turn == "turn" and 0 < degrees <= 30 else None
+
+
+def facing(dog, looks=5):
+    """Its heading at rest, which is steady then. None if it does not know."""
+    seen = []
+    for _ in range(looks):
+        seen.append(dog.state().get("heading"))
+        time.sleep(0.1)
+    return None if None in seen else seen[0] + median(turned(seen[0], now) for now in seen)
+
+
+def face(session, dog, say, wanted, near=3, most=5):
+    """Turn on the spot by so many degrees, left is positive. Short turns, and a look at its heading after each."""
+    start, seconds = facing(dog), 0.5
+    if start is None:
+        return Result(REFUSED, "The dog does not know which way it faces")
+    so_far = 0
+    for step in range(most + 1):
+        left = wanted - so_far
+        say(f"  turned {so_far:+.1f} of {wanted:+.1f} degrees, left is plus")
+        if abs(left) <= near:
+            return Result(DONE)
+        if step == most:
+            break
+        way = 1 if left > 0 else -1
+        result = session.run((TurnLeft if way > 0 else TurnRight)(seconds))
+        if result.status != DONE:
+            return result
+        if (now := facing(dog)) is None:
+            return Result(FAILED, "The dog no longer knows which way it faces")
+        got = way * (turned(start, now) - so_far)
+        so_far += way * got
+        if got < -near:
+            return Result(FAILED, f"It turned the wrong way, by {-got:.0f} degrees")
+        rest = abs(wanted - so_far)
+        seconds = max(0.3, min(TurnLeft.most, seconds * (rest / got if got > 1 else 1.5)))
+    return Result(FAILED, f"Still {abs(wanted - so_far):.0f} degrees off after {most} turns")
+
+
 def forward(session, eyes, say, seconds=0.5, room=0.35):
     """One short step to the left in the picture. Refuses if the dog is too near that edge."""
     before = eyes.across()
@@ -104,7 +155,7 @@ def forward(session, eyes, say, seconds=0.5, room=0.35):
 def main():
     onboard, both, wanted = "--onboard" in sys.argv, "--dog-camera" in sys.argv, []
     for words in (a for a in sys.argv[1:] if a not in ("--onboard", "--dog-camera")):
-        if (words == "center" or step_length(words)) and onboard:
+        if (words == "center" or step_length(words) or turn_degrees(words)) and onboard:
             wanted.append(words)
             continue
         commands, note = parse(words)
@@ -160,6 +211,8 @@ def main():
             for command in wanted:
                 if command == "center":
                     result = center(session, eyes, say)
+                elif isinstance(command, str) and turn_degrees(command):
+                    result = face(session, dog, say, turn_degrees(command))
                 elif isinstance(command, str):
                     result = forward(session, eyes, say, step_length(command))
                 else:

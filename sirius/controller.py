@@ -14,7 +14,7 @@ from statistics import median
 
 from .commands import plan
 from .poses import STAND, identify, matches, moved
-from .robot import RobotError, Unreachable
+from .robot import RobotError, Unreachable, turned, upright
 
 DEFAULT_TORQUE = 1500  # used only when the robot lists none
 MAX_MISSED = 3  # failed status checks in a row before giving up; Wi-Fi drops the odd one
@@ -34,6 +34,9 @@ OLD = 200  # ms a message may be old, with the time the answer took
 STUCK = 0.5  # seconds the same picture may stay. New ones came every 0.09 s, 0.24 at worst, and never repeated exactly
 STRAY = 0.25  # seconds a single stray picture can stay
 HANGS = 0.5  # seconds one round of checks may take while it walks
+NOSE = 250  # as CLEAR, for turning on the spot: it may turn away from what it must not walk into
+NOSE_CLOSE = 150  # as CLOSE, for the same
+MAX_TURN = 45  # degrees in one turn. While the legs move its heading also swings by about 5 to each side
 WALK_SPEED = 0.45  # a fraction; owners report 0.10 marches in place and 0.45 walks
 WALK_RESEND = 0.3
 WALK_START = 2.5  # seconds for the legs to start moving; the robot accepts walks it then ignores
@@ -45,16 +48,16 @@ def _between(a, b):
     return math.degrees(math.acos(max(-1, min(1, sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b) or 1)))))
 
 
-def _in_the_way(rows):
-    """Why not to walk forwards, from one picture of its distance sensor, and how many seconds that must last to count.
+def _in_the_way(rows, clear=CLEAR, close=CLOSE):
+    """Why not to walk forwards, or with smaller limits why not to turn, from one picture of its distance sensor, and how many seconds that must last to count.
     ("", 0) if the way is free."""
     if len(rows) != 4 or any(len(row) != 4 or None in row for row in rows):
         return "its distance sensor has no full picture", 0
     near, low = min(rows[0] + rows[1]), min(rows[2] + rows[3])
-    if near >= CLOSE and low < LOW:
+    if near >= close and low < LOW:
         return f"something low is right in front, {low} mm from its distance sensor", 0
-    if near < CLEAR:
-        return f"something is in front, {near} mm from its distance sensor", 0 if near < CLOSE else STRAY
+    if near < clear:
+        return f"something is in front, {near} mm from its distance sensor", 0 if near < close else STRAY
     # Only good for not starting at an edge. It sees the floor just ahead of its feet, so while walking this is too late.
     return ("it sees no floor in front", 0.3) if min(rows[3][1:3]) > FLOOR else ("", 0)
 
@@ -73,8 +76,13 @@ class Result:
 
 @dataclass(frozen=True)
 class Walk:
-    """A short walk from standing: WalkBack or WalkForward. Give it to run() in place of a list of commands."""
+    """A short walk from standing: one of the classes below. Give it to run() in place of a list of commands."""
     seconds: float  # counted from when the legs are seen to move, but never more than `late` longer in all
+    clear = close = None  # how much room its distance sensor must see. None: nobody looks
+
+    @property
+    def name(self):
+        return "walk " + self.direction
 
 
 class WalkBack(Walk):
@@ -83,7 +91,24 @@ class WalkBack(Walk):
 
 class WalkForward(Walk):
     """Only while its distance sensor sees free space."""
-    direction, most, late = "forward", 1.0, 0.5
+    direction, most, late, clear, close = "forward", 1.0, 0.5, CLEAR, CLOSE
+
+
+class Turn(Walk):
+    """On the spot, until the time is up or it has turned by MAX_TURN. Measure at rest how far it came."""
+    most, late, clear, close = 1.0, 0.5, NOSE, NOSE_CLOSE
+
+    @property
+    def name(self):
+        return self.direction.replace("-", " ")
+
+
+class TurnLeft(Turn):
+    direction = "turn-left"
+
+
+class TurnRight(Turn):
+    direction = "turn-right"
 
 
 class _Job:
@@ -388,7 +413,7 @@ class Controller:
             raise Refused(problem)
         return not cancel.is_set()
 
-    def _look_ahead(self):
+    def _look_ahead(self, walk):
         """As _in_the_way, from a new picture."""
         began = time.monotonic()
         try:
@@ -399,7 +424,7 @@ class Controller:
                 return f"its distance sensor shows an old picture, {age:.0f} ms", 0
             if self._picture is None or rows != self._picture[0]:  # its age is only that of the message
                 self._picture = rows, now
-            why, lasting = _in_the_way(rows)
+            why, lasting = _in_the_way(rows, walk.clear, walk.close)
             if not why and now - self._picture[1] > STUCK:
                 return "its distance sensor keeps showing the same picture", 0
             return why, lasting
@@ -407,20 +432,20 @@ class Controller:
             return f"its distance sensor does not answer ({exc})", 0
 
     def _check_ahead(self, walk):
-        """Refuse a walk forwards unless the way is free."""
-        if isinstance(walk, WalkForward):
+        """Refuse a walk forwards or a turn unless there is room for it."""
+        if walk.clear:
             looks, self._picture = [], None
             for _ in range(7):  # longer than STUCK
-                looks.append(self._look_ahead())
+                looks.append(self._look_ahead(walk))
                 time.sleep(0.1)
             sure = [why for why, lasting in looks if why and not lasting]
             unsure = [why for why, lasting in looks if why and lasting]
             if sure or len(unsure) >= 3:
-                raise Refused("I won't walk forwards: " + (sure or unsure)[0])
+                raise Refused(f"I won't {walk.name}: " + (sure or unsure)[0])
 
     def _walk(self, walk, posture, cancel):
         if posture != STAND or not 0 < walk.seconds <= walk.most:
-            return REFUSED, f"I only walk {walk.direction} from standing, for up to {walk.most} s"
+            return REFUSED, f"I only {walk.name} from standing, for up to {walk.most} s"
         if not self._may_start("a walk", STAND, cancel):
             return STOPPED,
         self._check_ahead(walk)
@@ -473,6 +498,9 @@ class Controller:
 
     def _keep_walking(self, walk, cancel):
         """Walk for this long once the legs move. Returns why it ended early, or ""."""
+        faced = self.robot.attitude()[1]
+        if isinstance(walk, Turn) and faced is None:
+            return "Its sense of direction does not answer"
         still, began, moving, sent, tipped = self.robot.pose(), time.monotonic(), None, 0, 0
         doubt = None  # since when it has seen something that must last to count
         while not cancel.is_set():
@@ -484,17 +512,20 @@ class Controller:
                 return ""
             if not moving and (now - began >= WALK_START or late):
                 return "The dog took the command but its legs did not move"
-            if isinstance(walk, WalkForward):
-                problem, lasting = self._look_ahead()
+            if walk.clear:
+                problem, lasting = self._look_ahead(walk)
                 doubt = (doubt or time.monotonic()) if problem else None
                 if problem and time.monotonic() - doubt >= lasting:
                     return problem
             if now - sent >= WALK_RESEND and not self._hung:
                 self.robot.walk(walk.direction, WALK_SPEED)
                 sent = now
-            tipped = 0 if self.robot.upright() else tipped + 1
+            gravity, facing = self.robot.attitude()
+            tipped = 0 if upright(gravity) else tipped + 1
             if tipped >= 3:
                 return "The dog tipped over"
+            if isinstance(walk, Turn) and facing is not None and abs(turned(faced, facing)) > MAX_TURN:
+                return f"It turned by more than {MAX_TURN} degrees"
             if problem := self.permit():
                 return problem
             if not moving and moved(still, self.robot.pose()):
