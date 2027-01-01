@@ -217,6 +217,13 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - In both quiet runs, every silence left ended within about a second of a scan on `wlan1`. In this run they came every 2 minutes and lasted 2 to 4 s.
 - Not tested: moves while quiet, a quiet time much over 5 minutes, and the one-hour limit.
 
+## 2027-01-01, dogbot starts at boot
+
+- Reboot by `systemctl reboot`, dog unplugged and lying on the mat. It answered pings again about a minute later.
+- `sirius-helper` and `ros2_launch` started 6 s after boot, `dogbot` after 32 s, once the clock had been corrected. No service needed a second try.
+- dogbot went on with its last conversation. Remote control refused a message about 1 minute after boot and was listed as online before 2 minutes.
+- The hotspot came back after a restart, as expected. `sirius-quiet` stayed off, as designed.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

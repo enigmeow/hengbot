@@ -43,7 +43,7 @@ Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md]
 
 ## dogbot: Claude Code on the dog
 
-The boot service `dogbot` (`onboard/dogbot.service`) runs Claude Code as the restricted user `claude` inside tmux, named dogbot and with remote control on. It waits up to 2 minutes for the clock to be corrected, then goes on with the last conversation. Started and reached from the Mac on 2027-01-01; not yet seen starting at a boot.
+The boot service `dogbot` (`onboard/dogbot.service`) runs Claude Code as the restricted user `claude` inside tmux, named dogbot and with remote control on. It waits up to 2 minutes for the clock to be corrected, then goes on with the last conversation. Tested with a real reboot on 2027-01-01: it started by itself 32 s after boot, and remote control was up within 2 minutes.
 
 | Do | Command, as root on the dog |
 |---|---|
