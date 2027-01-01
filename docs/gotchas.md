@@ -23,7 +23,7 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 
 ## Connection
 
-- **The link goes silent for 4 to 5 s now and then.** Cause unknown. Wi-Fi scans were no slower, so probably not those. Ten minutes of taking turns with Wi-Fi power saving on and off gave no silence either way, so that test settled nothing. All silences so far came during sessions with the camera and the dog taken over, none in quiet measurements. Logins and the webcam alone did not bring them on (14 logins in 6 minutes). Do anything time-critical on the dog, through the helper ([onboard.md](onboard.md)).
+- **The link goes silent for 4 to 5 s now and then.** Wi-Fi scans cause at least some of it: measured on the dog, two silences matched scans that its own `network_config_node` asks for (`nmcli dev wifi`), and a third followed straight after one. The four silences in our evening sessions have no matching scan in the logs, so they are not explained. Steady traffic may hold scans off, so a busy test can hide the problem. Do anything time-critical on the dog, through the helper ([onboard.md](onboard.md)).
 - During a session ask only the helper, not the API over Wi-Fi.
 - Each SSH login takes 4 to 9 s because it loads the ROS setup. Log in once and keep it open.
 - A VPN can take over the route. See [connect.md](connect.md).
@@ -46,4 +46,4 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 ## Our own mistakes to avoid
 
 - "Our program said done" and "the dog did it" are different claims. Check the video and the dog's log before reporting a move as working.
-- Test a theory before building on it: the clock service and the Wi-Fi scan idea were both wrong.
+- Test a theory before building on it: the clock service was wrong, and Wi-Fi scans were dismissed too early on one measurement.
