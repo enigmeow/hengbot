@@ -57,7 +57,7 @@ A session that goes on but moves nothing leaves the note as it was, so that smal
 - the battery, the leg temperatures or the balance are not good enough to move
 - the last session did not have the dog, or the dog was restarted
 
-The tilt, the two modes and having to ask are new since 2027-01-01 at noon. Installed on the dog at 11:58, but so far only tested on the pretend dog.
+The tilt, the two modes and having to ask are new since 2027-01-01 at noon. On the real dog, standing up from sitting and from lying both worked with them. The refusals are only tested on the pretend dog.
 
 **It cannot notice a dog that was moved or turned while level.** If anyone handled the dog, restart it instead.
 

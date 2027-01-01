@@ -37,7 +37,7 @@ Researched 2027-01-01. A plan, nothing built yet. What exists today: [vision-pla
 
 Simplest first. A trained model is now the last resort, not the start.
 
-**0. Close gaps in our own code.** *Installed on the dog 2027-01-01; the refusals are tested on the pretend dog only.* `Controller.resume` (standing up without a restart) compares only the commanded pose, plus "not tipped more than about 66 degrees".
+**0. Close gaps in our own code.** *Done 2027-01-01 and used on the real dog; the refusals are tested on the pretend dog only.* `Controller.resume` (standing up without a restart) compares only the commanded pose, plus "not tipped more than about 66 degrees".
 - Save the measured direction of gravity with the pose and compare it, as a median over 1 to 2 s, limit about 5 degrees. Single readings were up to 7 degrees off in tilt and 10 in roll while the dog swayed.
 - Save and compare robot mode and motor mode too. Whether its own behaviour is still paused cannot be read.
 - The helper resumes for any program that says "prepare". Make it something the program must ask for, so that only `tools/watched_session.py`, which asks the camera first, gets it.

@@ -267,7 +267,7 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - **At 10:54 the dog stood up from sitting without a restart,** 16 minutes after the session that left it there. That first time the note of its pose was written by hand from the recording, because the old helper did not keep one. Nothing was sent before the move.
 - In the same session: sit, stand, lie down, stand, all done, filmed by the webcam and by the dog, side by side and in step. The helper then wrote its own note.
 - The last camera check said "unsure", rightly: the blanket behind the dog had slid down while the dog lay still.
-- Not tested yet: standing up from lying, and a real refusal.
+- Not tested yet: a real refusal. Standing up from lying was tested later that day.
 
 ## 2027-01-01, stricter check before standing up without a restart (simulated dog only)
 
@@ -300,6 +300,14 @@ Sit, stand, lie down, stand through the new helper: all done, the camera agreed 
 - Battery current does not tell the poses apart: -1.2 to -2.0 standing, -1.3 to -1.7 sitting, -1.5 to -2.9 lying.
 - 2047 in the distance sensor means "nothing in range", though it says `valid`.
 - At 12:01 one walk back of 0.8 s moved the dog by 0.28 of the picture's width, roughly 25 cm, estimated from its own length. Its motors were not in walking mode, so it played its reset move first. It then stood turned by a little, its outline sloped 19.2° (limit 18.5), and the session ended itself. Turning it straight by hand fixed that.
+
+## 2027-01-01, standing up without a restart, with the stricter check (12:12)
+
+- Four sessions, each with its own login: sit; stand up; lie down; stand up. All done, the camera agreed each time. **The first time the real dog stood up from lying without a restart.**
+- Between the sessions, 11 to 13 s apart, the measured tilt changed by at most 0.04° (limit 5°). Both modes stayed the same.
+- Naming the pose from tilt and the distance sensor alone, on the resting reports of five sessions: 242 reports, none wrong, 4 standing ones "unsure". The rule was made after seeing the first of these sessions, all in one place, so this is a good sign and not a proof.
+- Battery: 97% at 12:01, 83% at 12:14.
+- Not tested on the real dog: a refusal, and a rest of many minutes.
 
 ## Open questions
 
