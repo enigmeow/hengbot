@@ -363,7 +363,7 @@ class WalkingForward(ControllerTest):
     def test_stops_before_it_reaches_what_is_in_front(self):
         self.fake.ahead = CLEAR + 60
         self.stopped_early("in front", 0.8)
-        self.assertGreater(self.fake.ahead, CLEAR - 120)
+        self.assertGreater(self.fake.ahead, CLEAR - 190)
 
     def test_losing_sight_of_the_floor_ends_it(self):
         """Too late for an edge: it sees the floor only just ahead of its feet. So this is no protection from falling."""
@@ -391,6 +391,20 @@ class WalkingForward(ControllerTest):
             self.fake._tof = lambda: {"distances_2d": picture, "data_age_ms": age + (time.monotonic() - began) * 1000}
         self.once_walking(freeze)
         self.stopped_early("old", 0.7)
+
+    def test_a_stuck_sensor_that_claims_to_be_fresh_ends_it(self):
+        """The age on the real dog is that of the message, found on 2027-01-01. So the pictures must change, too."""
+        self.once_walking(lambda: setattr(self.fake, "every", 99))
+        self.stopped_early("same picture", 0.9)
+
+    def test_refuses_with_a_stuck_sensor_that_claims_to_be_fresh(self):
+        self.fake._tof()
+        self.fake.every = 99
+        self.refused("same picture")
+
+    def test_a_picture_that_comes_late_does_not_end_it(self):
+        self.once_walking(lambda: setattr(self.fake, "every", 0.24))
+        self.assertEqual(self.walk(0.8).status, DONE)
 
     def test_refuses_a_picture_older_than_a_step_allows(self):
         self.fake.distance_age = 300
@@ -429,12 +443,12 @@ class WalkingForward(ControllerTest):
 
     def test_one_stray_reading_just_under_the_limit_does_not_end_it(self):
         """Seen on the real dog: a single cell, in a single picture."""
-        self.once_reading(400, 0.05)
+        self.once_reading(400, 0.2)
         self.assertEqual(self.walk(0.8).status, DONE)
 
     def test_a_reading_just_under_the_limit_that_stays_ends_it(self):
         self.once_reading(400, 2)
-        self.stopped_early("in front", 0.7)
+        self.stopped_early("in front", 0.8)
 
     def test_one_reading_far_under_the_limit_ends_it(self):
         self.once_reading(250, 0.09)

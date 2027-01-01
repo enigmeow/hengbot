@@ -1,6 +1,16 @@
 # Motors up close, and simulating the dog
 
-Collected 2027-01-01. **Nothing on this page has been tried on our dog.** Its firmware is 2.4.5 with joint controller 2.5.9; the owner reports below are from 2.5.5 with controller 3.50.3, so numbers and names may differ.
+Collected 2027-01-01. Our dog has firmware 2.4.5 with joint controller 2.5.9; the owner reports are from 2.5.5 with controller 3.50.3.
+
+**Seen on our dog, reading only, 8 s while its own behaviour moved it a little:**
+
+- `/device_modbus/read_buffer_view` gives 85 numbers about 118 times a second. **Numbers 20 to 33 are the 14 measured joint positions.** `/device_modbus/write_buffer_view` gives the commands, 0 to 13 in the same order.
+- The joints followed their commands after about 0.1 s. Apart from that they were off by up to about 20 steps, 2 degrees if a turn has 4,096 steps. Joints that move clearly matched at 0.99 or better.
+- 53 to 58 fit the battery: 7,956 mV, -1,470 mA, 1,950 mAh, 82 %. 73 to 83 change as often as the distance sensor. 34 to 45 are 12 numbers from 12 to 15, unknown.
+- Which number is which joint is not known yet. That takes one move at a time.
+- The services `/scs_config/read_register` and `write_register` exist here. Neither was called.
+
+The rest of this page has not been tried on our dog.
 
 ## How a command reaches a motor
 
@@ -10,8 +20,8 @@ Our helper or REST → vendor programs (ROS 2: actions, gait, leg geometry) → 
 
 | Where | What | State |
 |---|---|---|
-| ROS topic `/device_modbus/read_buffer_view` | 85 numbers without labels. [One owner's map](https://github.com/PHCsubOceana/sirius-dev-kit/blob/main/docs/VERIF_MACHINE_20260901_tof_coupe.md): 20 to 33 are the 14 joint positions, live; 34 to 47 are 14 signed values, speeds or currents; 0 to 19 are tilt and acceleration | On 2.5.5. **First thing to check on ours**, by reading only |
-| ROS topics `/state_sensor/motor_sirius/position`, `/current`, `/temperature` | Per motor | In 2.3.6, [gone in 2.5.5](https://github.com/PHCsubOceana/sirius-dev-kit/blob/main/docs/PUBLICATION_REST_AND_HEAT_EN.md). Not seen on ours |
+| ROS topic `/device_modbus/read_buffer_view` | 85 numbers without labels. [One owner's map](https://github.com/PHCsubOceana/sirius-dev-kit/blob/main/docs/VERIF_MACHINE_20260901_tof_coupe.md): 20 to 33 are the 14 joint positions, live; 34 to 47 are 14 signed values, speeds or currents; 0 to 19 are tilt and acceleration | On 2.5.5, and on ours, see above |
+| ROS topics `/state_sensor/motor_sirius/position`, `/current`, `/temperature` | Per motor | In 2.3.6, [gone in 2.5.5](https://github.com/PHCsubOceana/sirius-dev-kit/blob/main/docs/PUBLICATION_REST_AND_HEAT_EN.md). Not on ours either |
 | ROS service `/scs_config/read_register` | Any register of one servo, such as its angle limits | The same owner has a script for it, and elsewhere says no read service exists in 2.5.5 |
 
 Measured positions would show what the dog really does instead of what it was told: a slip, a blocked leg, being lifted.

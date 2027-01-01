@@ -30,7 +30,9 @@ CLEAR = 450  # nothing nearer than this in the upper two rows, unless for an ins
 CLOSE = 350  # nor nearer than this, not even once
 LOW = 100  # nor nearer than this in the lower two, which see the floor at 129 and more
 FLOOR = 1000  # the middle of the lowest row must see something nearer than this
-OLD = 200  # ms a picture may be old, with the time the answer took
+OLD = 200  # ms a message may be old, with the time the answer took
+STUCK = 0.4  # seconds the same picture may stay. New ones came every 0.09 s, 0.24 at worst, and never repeated exactly
+STRAY = 0.25  # seconds a single stray picture can stay
 WALK_SPEED = 0.45  # a fraction; owners report 0.10 marches in place and 0.45 walks
 WALK_RESEND = 0.3
 WALK_START = 2.5  # seconds for the legs to start moving; the robot accepts walks it then ignores
@@ -51,7 +53,7 @@ def _in_the_way(rows):
     if near >= CLOSE and low < LOW:
         return f"something low is right in front, {low} mm from its distance sensor", 0
     if near < CLEAR:
-        return f"something is in front, {near} mm from its distance sensor", 0 if near < CLOSE else 0.1
+        return f"something is in front, {near} mm from its distance sensor", 0 if near < CLOSE else STRAY
     # Only good for not starting at an edge. It sees the floor just ahead of its feet, so while walking this is too late.
     return ("it sees no floor in front", 0.3) if min(rows[3][1:3]) > FLOOR else ("", 0)
 
@@ -104,6 +106,7 @@ class Controller:
         self.takeover = takeover  # longer, to catch a slow sway at its turning point
         self.weigh = weigh  # seconds of tilt readings behind one answer, because single ones jump
         self.took_over = False  # we changed its mode or paused its behaviour
+        self._picture = None  # the last one of its distance sensor, and since when
         self.ready = False  # and it then stood still, so commands are allowed
         self.epoch = 0  # goes up with every stop
         self._lock = threading.RLock()
@@ -388,16 +391,24 @@ class Controller:
         began = time.monotonic()
         try:
             rows, age = self.robot.distances(timeout=0.2)
-            age += (time.monotonic() - began) * 1000
-            return _in_the_way(rows) if age < OLD else (f"its distance sensor shows an old picture, {age:.0f} ms", 0)
+            now = time.monotonic()
+            age += (now - began) * 1000
+            if not age < OLD:
+                return f"its distance sensor shows an old picture, {age:.0f} ms", 0
+            if self._picture is None or rows != self._picture[0]:  # its age is only that of the message
+                self._picture = rows, now
+            why, lasting = _in_the_way(rows)
+            if not why and now - self._picture[1] > STUCK:
+                return "its distance sensor keeps showing the same picture", 0
+            return why, lasting
         except (RobotError, KeyError, TypeError, ValueError) as exc:
             return f"its distance sensor does not answer ({exc})", 0
 
     def _check_ahead(self, walk):
         """Refuse a walk forwards unless the way is free."""
         if isinstance(walk, WalkForward):
-            looks = []
-            for _ in range(5):
+            looks, self._picture = [], None
+            for _ in range(6):
                 looks.append(self._look_ahead())
                 time.sleep(0.1)
             sure = [why for why, lasting in looks if why and not lasting]

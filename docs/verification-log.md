@@ -334,7 +334,13 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 - The rule, run over those recordings, flags all 73 readings with the box at the measured places. Without the box it flags some too, mostly because the door frame really was 430 to 450 mm away. So near that door frame it will refuse to walk.
 - **Nothing of this has run on the real dog.** Not known: how far and how fast it walks forwards, how long it takes to stop, and whether its own front feet come into view.
 - A second session reviewed it and found gaps, each reproduced by a failing test and fixed: a picture could be 0.8 s old, a walk of 1 s could last 3.5 s if the legs were seen to move late, one old picture ended the distance reports for the session, and one stray cell ended a walk. A forward walk now ends at most 0.5 s after its planned length, counted from the first command.
-- To measure on the real dog before the first step: how old its distance pictures are (the helper now reports it). The 200 ms limit is a guess until then.
+
+## 2027-01-01, distance pictures and motor numbers, real dog, no moves of ours
+
+- Installed cb10c32 at 12:44: clean, active, 68 reports in 15 s without errors. The dog stood and moved a little by itself.
+- **The age that `/sensor/tof` gives is that of the message, not of the picture.** It said 0 to 35 ms, while the same picture stayed for 81 ms on average and 235 ms at worst. So a stuck sensor would look fresh, and the age limit in cb10c32 does not notice it. Fixed after that by comparing the pictures: in 867 pairs, 0.22 s apart, the real sensor never repeated one exactly.
+- Measured joint positions found, see [motors-and-simulation.md](motors-and-simulation.md).
+- Where it stood, the upper rows read 406 to 450 mm, so it would refuse to walk forwards from there.
 
 ## Open questions
 
@@ -351,7 +357,7 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 
 ## Next steps
 
-0. Read `/device_modbus/read_buffer_view` on our dog while it stands still, and compare with [the owner's map](motors-and-simulation.md). Reads only.
+0. Report the measured joint positions from the helper, and find out which number is which joint during ordinary moves.
 1. Done: the cause of the silences is known and the quiet radio is installed. Still to do: a session of several minutes with moves.
 2. Repeat the walk on another day. The four-move session has now worked on two days.
 3. Check fall detection, by camera and by the dog's tilt sensor. It has never seen a real fall.

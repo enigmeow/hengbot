@@ -22,7 +22,8 @@ class FakeRobot:
         self.walking_to, self.pace = None, 300  # mm a second
         self.heading = 0.0  # degrees, left is positive
         self.distances, self.distance_age = None, 1  # to answer with exactly these, and how old they are in ms
-        self.picture, self.pictured = None, 0  # its sensor takes a new picture only every 70 ms
+        self.picture, self.pictured = None, 0
+        self.every, self.pictures = 0.086, 0  # seconds between new pictures, measured 2027-01-01; some took 0.24
         self.narrow = False  # the thing in front fills one column only
         self.coast = 0.1  # seconds it still moves after gait/stop. A guess, never measured
         self.cancel_seconds = 0  # the real robot can take 2 to 3 seconds to stop
@@ -158,9 +159,14 @@ class FakeRobot:
 
     def _tof(self):
         now = time.monotonic()
-        if now - self.pictured > 0.07:
-            self.picture, self.pictured = self._distances(), now
-        return {"distances_2d": self.distances or self.picture, "data_age_ms": self.distance_age + (now - self.pictured) * 1000}
+        if now - self.pictured > self.every:
+            self.picture, self.pictured, self.pictures = self._distances(), now, self.pictures + 1
+            for row in self.picture:
+                for cell in row:
+                    if cell["distance_mm"] < 2047:
+                        cell["distance_mm"] += self.pictures % 2  # the real one never repeats itself exactly
+        # As on the real dog, the age is that of the message. It does not grow when the sensor itself is stuck.
+        return {"distances_2d": self.distances or self.picture, "data_age_ms": self.distance_age}
 
     def _imu(self):
         pitch = self.pose()["body pitch"] + self.lean()
