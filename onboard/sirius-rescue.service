@@ -1,0 +1,17 @@
+# Installed on the dog as /etc/systemd/system/sirius-rescue.service. See docs/onboard.md.
+[Unit]
+Description=Sirius rescue: opens the dog's hotspot after 5 minutes without Wi-Fi
+After=network.target ros2_launch.service
+
+[Service]
+WorkingDirectory=/opt/hengbot
+ExecStart=/usr/bin/python3 -B -m onboard.rescue
+Restart=on-failure
+RestartSec=10
+# The network program it starts has to live on after it.
+KillMode=process
+RemainAfterExit=yes
+SyslogLevel=warning
+
+[Install]
+WantedBy=multi-user.target

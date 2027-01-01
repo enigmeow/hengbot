@@ -55,15 +55,16 @@ class Quiet(unittest.TestCase):
         quiet.hold()  # never renewed, so it ends at once
         self.assertEqual(self.did, [(11, signal.SIGSTOP), (13, signal.SIGSTOP), "down"])
 
-    def test_changes_nothing_if_a_program_is_missing_or_double(self):
+    def test_changes_nothing_if_a_program_runs_twice(self):
         self.programs({20: REAL[13]})
         with self.assertRaises(SystemExit):
             quiet.hold()
-        for pid in (20, 13):
-            (self.folder / str(pid) / "cmdline").unlink()
-        with self.assertRaises(SystemExit):
-            quiet.hold()
         self.assertEqual(self.did, [])
+
+    def test_works_without_the_programs_that_are_switched_off(self):
+        (self.folder / "11" / "cmdline").unlink()
+        quiet.hold()
+        self.assertEqual(self.did, [(13, signal.SIGSTOP), "down"])
 
     def test_switches_bluetooth_off_again_if_it_comes_back(self):
         answers = iter([True, True, False])

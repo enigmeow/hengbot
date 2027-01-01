@@ -62,12 +62,13 @@ def ready():
 
 def hold():
     pids = [find(program) for program in PROGRAMS]
-    if any(len(found) != 1 for found in pids):
-        sys.exit(f"expected one of each program, found {pids}: nothing paused")
-    for pid, in pids:
+    if any(len(found) > 1 for found in pids):
+        sys.exit(f"expected at most one of each program, found {pids}: nothing paused")
+    running = [pid for found in pids for pid in found]  # none of them, if onboard/trim.py left them out
+    for pid in running:
         os.kill(pid, signal.SIGSTOP)
     bluetooth("down")
-    print("paused the vendor's network and Bluetooth programs, Bluetooth is off", flush=True)
+    print(f"paused {len(running)} vendor programs, Bluetooth is off", flush=True)
     ready()
     while renewed():
         time.sleep(1)
