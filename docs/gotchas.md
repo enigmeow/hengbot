@@ -9,6 +9,7 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 - **A new session cannot take over a dog that is lying or sitting.** The program refuses, on purpose. Do "lie down" and "stand" in one session, or switch the dog off and on so that it stands up.
 - **After we take over, its own behaviour stays paused.** It will not lie down by itself on low battery. Say so to the user whenever a session ends.
 - **It moves by itself at other times:** it stands up after a boot, stretches and bows. Wait until it stands still before taking over. `/action/status` does not show these moves.
+- **A walk back of 0.8 s can go about 25 cm** and leave the dog turned, so that the camera check says "unsure". Push it straight by hand, holding the body.
 - **Standing up from a sit is a forward leap,** about 0.14 of the camera picture's width. Repeating it walks the dog off the mat.
 - **The first walk command after a boot can play a reset move** of about 2.8 s instead of walking (`/motor/mode` goes from 0 to 1). It shifts the dog and looks like a walk.
 - **A walk stopped 0.8 s after the command may do nothing.** Count from when the legs move.

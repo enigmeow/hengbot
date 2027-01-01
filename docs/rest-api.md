@@ -27,7 +27,7 @@ Failures seen: `conflict` (HTTP 409) and `service_unavailable`, both with `"succ
 | `/action/list?limit=1000` | `action_base_path`, `actions[]` | 224 actions; see [actions.md](actions.md) |
 | `/transform/status` | `body`, `head`, `foot_points` | Commanded pose, not measured (owner-reported). Standing: `tran_z` 151.5, body pitch -0.05, feet at x ±78, y ±75 |
 | `/sensor/imu` | `orientation` quaternion, `angular_velocity` rad/s, `linear_acceleration` m/s² | |
-| `/sensor/tof` | `distances_2d`, 4 rows of 4 with `distance_mm` and `valid` | 11 to 2047 mm. When standing, the last rows gave the shortest distances, probably the floor (inference) |
+| `/sensor/tof` | `distances_2d`, 4 rows of 4 with `distance_mm` and `valid` | 11 to 2047 mm. 2047 means nothing in range, though `valid` is true. Middle of the last row: 200 to 236 standing, 31 lying, about 1,800 sitting (2027-01-01). Answers in about 5 ms |
 | `/vision/gestures`, `/vision/objects` | `count` and a list | |
 | `/vision/faces` | | Returned "Face data outdated" with no face in view |
 | `/emotion/history` | valence, arousal, `emotion_state`, satiety | About two samples a second over 300 s |

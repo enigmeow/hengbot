@@ -285,6 +285,22 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - Distance sensor: 5 ms an answer, slowest 31 ms. While the dog moved by itself, single cells changed by 1.3 to 2 m within seconds.
 - While its own behaviour runs, tilt swings by more than 10 degrees. Compare it only at rest.
 
+## 2027-01-01, first session with tilt and distances (12:06)
+
+Sit, stand, lie down, stand through the new helper: all done, the camera agreed each time. At rest:
+
+| Pose | Measured tilt | Told | Distance sensor, middle of the lowest row |
+|---|---|---|---|
+| Stand (three times) | -3 to 1.5° | -3 to 0° | 200 to 236 mm |
+| Sit | -39° | -35° | about 1,800 mm |
+| Lie | -4° | -2° | 31 mm, and the same in the row above |
+
+- So tilt shows sitting, and the lowest rows tell standing from lying. One session, one place. Something a few centimetres in front of a standing dog would probably look like lying.
+- At rest the tilt is steady: medians of 8 readings differ by less than 0.1°. The jumps of 10° and more seen before came while the dog was moving or swaying. The limit of 5° has plenty of room, seen over seconds; longer rests are not measured.
+- Battery current does not tell the poses apart: -1.2 to -2.0 standing, -1.3 to -1.7 sitting, -1.5 to -2.9 lying.
+- 2047 in the distance sensor means "nothing in range", though it says `valid`.
+- At 12:01 one walk back of 0.8 s moved the dog by 0.28 of the picture's width, roughly 25 cm, estimated from its own length. Its motors were not in walking mode, so it played its reset move first. It then stood turned by a little, its outline sloped 19.2° (limit 18.5), and the session ended itself. Turning it straight by hand fixed that.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?
