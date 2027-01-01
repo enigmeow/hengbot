@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, "/repo")
 from sirius.joints import name
 
-NOW, WISH, FREEZE = Path("/run/sirius-joints/now.json"), Path("/run/sirius-helper/wanted"), Path("/tmp/freeze")
+NOW, WISH, FREEZE = Path("/run/sirius-joints/now.json"), Path("/run/sirius-joints/wish"), Path("/tmp/freeze")
 ENV = {**os.environ, "RMW_IMPLEMENTATION": "rmw_cyclonedds_cpp", "ROS_LOG_DIR": "/run/sirius-joints", "HOME": "/run/sirius-joints"}
 failed = []
 
@@ -24,22 +24,29 @@ def age():
 
 
 def wait(seconds, asking=True):
-    """Returns how much of a core the reader used meanwhile."""
+    """Returns how much of a core the reader used meanwhile. The one who asks is another user, as on the dog."""
     def used():
         return sum(map(int, Path(f"/proc/{reader.pid}/stat").read_text().rsplit(")", 1)[1].split()[11:13])) / os.sysconf("SC_CLK_TCK")
-    before, end = used(), time.monotonic() + seconds
-    while time.monotonic() < end:
-        asking and WISH.touch()
-        time.sleep(0.1)
+    global asker
+    if asking and not asker:
+        asker = user(5678, "-c", f"import time; from onboard.joints import ask\nwhile True: ask('{WISH}'); time.sleep(0.2)")
+    elif asker and not asking:
+        asker = asker.kill()
+    before = used()
+    time.sleep(seconds)
     return (used() - before) / seconds
 
 
-for folder in (NOW.parent, WISH.parent):
-    folder.mkdir()
+def user(number, *arguments):
+    return subprocess.Popen(["setpriv", f"--reuid={number}", f"--regid={number}", "--clear-groups", "python3", "-B", *arguments],
+                            env=ENV, cwd="/repo")
+
+
+asker = None
+NOW.parent.mkdir()
 os.chown(NOW.parent, 1234, 1234)
 motor = subprocess.Popen(["python3", str(Path(__file__).with_name("motor.py"))], env=ENV)
-reader = subprocess.Popen(["setpriv", "--reuid=1234", "--regid=1234", "--clear-groups", "python3", "-B", "-m", "onboard.joints",
-                           str(NOW), str(WISH)], env=ENV, cwd="/repo")
+reader = user(1234, "-m", "onboard.joints", str(NOW), str(WISH))
 try:
     wait(3, asking=False)
     check("idle while nobody asks", wait(3, asking=False) < 0.01 and not NOW.exists())
@@ -48,7 +55,6 @@ try:
     check("cheap", (used := wait(5)) < 0.05, f"{used:.1%} of a core here")
     ages, seen, end = [], set(), time.monotonic() + 5
     while time.monotonic() < end:  # json.loads would fail on half a file
-        WISH.touch()
         data = json.loads(NOW.read_text())
         ages.append(time.monotonic() - data["at"])
         seen.add(data["at"])

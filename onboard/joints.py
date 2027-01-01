@@ -1,13 +1,14 @@
 """Runs ON THE DOG, as its own service: passes the measured joint positions on to the helper.
 
-    python3 -m onboard.joints OUT WANTED
+    python3 -m onboard.joints OUT WISH
 
-It only listens to one ROS topic of the vendor's motor program, and only while the helper touches the file WANTED,
-so it costs nothing between sessions. The newest reading is in the file OUT. It sends no ROS message and calls no
+It only listens to one ROS topic of the vendor's motor program, and only while the helper knocks at the socket
+WISH, so it costs nothing between sessions. The newest reading is in the file OUT. It sends no ROS message and calls no
 service. Apart from the helper, so that ROS can neither delay nor break a move. Needs ROS 2 Humble, Python 3.10.
 """
 import json
 import os
+import socket
 import sys
 import time
 from pathlib import Path
@@ -37,12 +38,37 @@ class Reading:
         self.out.unlink(missing_ok=True)
 
 
-def wanted(path, patience=5):
-    """Did the helper touch this file in the last seconds? One that died does not keep us busy."""
+class Wish:
+    """A socket at which the helper knocks during a session. It is in our folder, because systemd hides the helper's
+    from every other service."""
+
+    def __init__(self, path, patience=5):
+        Path(path).unlink(missing_ok=True)
+        self.patience, self.last = patience, None
+        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.socket.setblocking(False)
+        self.socket.bind(str(path))
+        os.chmod(path, 0o666)  # the helper is another user. All that anyone can do here is to make us listen
+
+    def active(self):
+        """Was there a knock in the last seconds? A helper that died does not keep us busy."""
+        try:
+            for _ in range(1000):
+                self.socket.recv(1)
+                self.last = time.monotonic()
+        except BlockingIOError:
+            pass
+        return self.last is not None and time.monotonic() - self.last < self.patience
+
+
+def ask(path):
+    """Knock. Never waits, and nobody has to be there."""
     try:
-        return abs(time.time() - os.stat(path).st_mtime) < patience
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as knock:
+            knock.setblocking(False)
+            knock.sendto(b"1", str(path))
     except OSError:
-        return False
+        pass
 
 
 def main():
@@ -50,7 +76,7 @@ def main():
     from rclpy.qos import QoSProfile, ReliabilityPolicy
     from std_msgs.msg import UInt16MultiArray
 
-    reading, wish = Reading(sys.argv[1]), sys.argv[2]
+    reading, wish = Reading(sys.argv[1]), Wish(sys.argv[2])
     reading.clear()
     rclpy.init()
     node = rclpy.create_node("sirius_joints", enable_rosout=False, start_parameter_services=False)
@@ -58,7 +84,7 @@ def main():
     listening = None
     print("ready", flush=True)
     while rclpy.ok():
-        if wanted(wish):
+        if wish.active():
             listening = listening or node.create_subscription(
                 UInt16MultiArray, TOPIC, lambda message: reading.take(message.data, time.monotonic()), newest)
             time.sleep(EVERY)

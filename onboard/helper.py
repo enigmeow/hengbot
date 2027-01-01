@@ -32,6 +32,7 @@ from sirius.joints import name
 from sirius.poses import identify
 from sirius.robot import Robot, RobotError, upright
 
+from .joints import ask
 from .quiet import find
 
 QUIET = 1.0  # seconds without a fresh beat before new moves are refused
@@ -59,7 +60,7 @@ class Helper:
         self.left, self.behaviour = left and Path(left), behaviour
         self.going_on = None  # the note we went on from, until the first move
         self.distances = None, None  # and their age in ms
-        self.joints, self.wanted = JOINTS, self.left and self.left.with_name("wanted")  # touched to ask for them
+        self.joints = JOINTS
         self.robot, self.source, self.sink = robot, source, sink
         self.out, self.jobs = queue.Queue(200), queue.Queue()
         self.finished = 0  # moves done, so the Mac can tell a new pose from an old one
@@ -100,9 +101,8 @@ class Helper:
 
     def _measured(self):
         """The measured joints and the pose they show, or None and None. Only for the record."""
+        ask(self.joints.with_name("wish"))
         try:
-            if self.wanted:
-                self.wanted.touch()
             data = json.loads(self.joints.read_text())
             joints = data["joints"] if time.monotonic() - data["at"] < FRESH else None
             return {"joints": joints, "joints_named": name(joints)}

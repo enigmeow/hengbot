@@ -15,7 +15,7 @@ from pathlib import Path
 
 from onboard.client import Client
 from onboard.helper import Helper
-from onboard.joints import wanted
+from onboard.joints import Wish
 from sirius.commands import TRANSITIONS, parse
 from sirius.controller import DONE, FAILED, REFUSED, Controller, WalkBack, WalkForward
 from sirius.fake import FakeRobot
@@ -186,10 +186,9 @@ class OnboardTest(unittest.TestCase):
         self.assertIsNone(self.mac.state()["heading"])  # only for the record, so a missing one stops nothing
 
     def test_reports_measured_joints_while_they_are_fresh(self):
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(dir="/tmp")
         self.addCleanup(folder.cleanup)
-        now, wish = Path(folder.name) / "now.json", Path(folder.name) / "wanted"
-        self.helper.joints, self.helper.wanted = now, wish
+        now = self.helper.joints = Path(folder.name) / "now.json"
         joints = POSTURES["sit"] + [2056, 1983]
 
         def seen():
@@ -198,9 +197,11 @@ class OnboardTest(unittest.TestCase):
             self.assertNotIn("error", state)
             return state["joints"], state["joints_named"]
         self.assertEqual(seen(), (None, None))  # no reader installed, or not started yet
-        self.assertTrue(wanted(wish))
+        wish = Wish(now.with_name("wish"))
+        self.addCleanup(wish.socket.close)
         now.write_text(json.dumps({"joints": joints, "at": time.monotonic() + 0.3}))
         self.assertEqual(seen(), (joints, "sit"))
+        self.assertTrue(wish.active())
         for text in (json.dumps({"joints": joints, "at": time.monotonic() - 3}), "", "[]", '{"joints": null, "at": 0}'):
             now.write_text(text)
             self.assertEqual(seen(), (None, None), text)

@@ -8,7 +8,7 @@ StartLimitBurst=10
 [Service]
 WorkingDirectory=/opt/hengbot
 Environment=RMW_IMPLEMENTATION=rmw_cyclonedds_cpp ROS_LOG_DIR=/run/sirius-joints HOME=/run/sirius-joints
-ExecStart=/bin/bash -c '. /opt/ros/humble/setup.bash && exec python3 -B -m onboard.joints /run/sirius-joints/now.json /run/sirius-helper/wanted'
+ExecStart=/bin/bash -c '. /opt/ros/humble/setup.bash && exec python3 -B -m onboard.joints /run/sirius-joints/now.json /run/sirius-joints/wish'
 Restart=always
 RestartSec=10
 SyslogLevel=warning

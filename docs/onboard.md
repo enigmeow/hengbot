@@ -133,7 +133,7 @@ A firmware update may remove it. That has not been tried.
 *Written 2027-01-01, tested on the Mac only, not installed on the dog.*
 
 - A second small service, `sirius-joints`, listens to `/device_modbus/read_buffer_view` and writes the 14 measured joints to `/run/sirius-joints/now.json`, ten times a second. It sends nothing to the dog.
-- It listens only while the helper touches `/run/sirius-helper/wanted`, so only during a session.
+- It listens only while the helper knocks at the socket `/run/sirius-joints/wish`, so only during a session. Not a file in the helper's folder: with `DynamicUser` and `RuntimeDirectoryPreserve`, systemd hides that from every other service.
 - It is separate from the helper so that ROS can neither delay nor break a move. Without it, the helper reports no joints and works as before.
 - The helper adds `joints` and `joints_named` to its reports. **They are only for the record. No move depends on them yet.**
 - A reading counts as fresh only if something in the block of 85 numbers has changed. The joints alone cannot show that: at rest they stayed the same for 44 s.
