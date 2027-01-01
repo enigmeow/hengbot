@@ -224,6 +224,13 @@ The same run measured on the dog, one ping to the router every 2 s, 30 s after e
 - dogbot went on with its last conversation. Remote control refused a message about 1 minute after boot and was listed as online before 2 minutes.
 - The hotspot came back after a restart, as expected. `sirius-quiet` stayed off, as designed.
 
+## 2027-01-01, first session with moves and a quiet radio
+
+- 08:05, unplugged, on the mat, user beside the dog: sit, stand, lie down, stand all done, with the camera agreeing each time.
+- 331 readings in 27.7 s, longest gap 0.18 s, no errors. Short: a gap is expected only about every 2 minutes, so this does not prove there are none.
+- Both vendor programs and Bluetooth were back to normal afterwards.
+- 08:02, an earlier try: a cat walked in front of the camera, the camera became unsure, and the session ended before any move.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

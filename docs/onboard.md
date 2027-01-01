@@ -29,7 +29,7 @@ The dog's clock can be years wrong for the first minutes after a boot, because i
 
 ## Quiet radio during a session
 
-Installed 2026-12-31 and tested on the dog standing still, not yet in a session with moves.
+Installed 2026-12-31 and tested standing still, and on 2027-01-01 in one short session with moves.
 
 Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md](gotchas.md)). While `tools/watched_session.py --onboard` runs, the service `sirius-quiet` (`onboard/quiet.py`, as root) pauses both and keeps Bluetooth off.
 

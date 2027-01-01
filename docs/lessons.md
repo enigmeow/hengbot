@@ -43,7 +43,7 @@ Written 2026-12-31, after a day of moving the dog, watching it and hunting for t
 
 ## Still to find out
 
-- Whether the quiet radio also works in a real session, unplugged and moving.
+- Whether the quiet radio holds up in longer sessions with moves. One of 28 s had no gaps.
 - How much Bluetooth causes alone.
 - Whether keeping the hotspot's interface from scanning removes the last silences.
 - Whether Hengbot knows about this. Not reported yet.
