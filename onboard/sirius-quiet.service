@@ -1,0 +1,19 @@
+# Installed on the dog as /etc/systemd/system/sirius-quiet.service. See docs/onboard.md.
+# Started and renewed by onboard/bridge.py. It has no [Install] part, so it never starts at boot.
+[Unit]
+Description=Sirius quiet radio: pauses two vendor programs while the Mac uses the dog
+
+[Service]
+Type=notify
+WorkingDirectory=/opt/hengbot
+ExecStart=/usr/bin/python3 -B -m onboard.quiet hold
+# Runs however the line above ends: normally, by an error, by a kill or by a time limit.
+ExecStopPost=/usr/bin/python3 -B -m onboard.quiet restore
+TimeoutStartSec=10
+RuntimeMaxSec=3600
+SyslogLevel=warning
+CapabilityBoundingSet=CAP_KILL CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_BLUETOOTH

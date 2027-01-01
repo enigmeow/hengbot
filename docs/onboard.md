@@ -27,6 +27,19 @@ Connecting takes 4 to 9 s, and longer just after a boot, because each SSH login 
 
 The dog's clock can be years wrong for the first minutes after a boot, because its hardware clock forgets the time at every reboot. The helper does not use it, but dates in the log can be wrong.
 
+## Quiet radio during a session
+
+**Written and tested with the pretend dog only. Not installed on the dog yet.**
+
+Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md](gotchas.md)). While `tools/watched_session.py --onboard` runs, the service `sirius-quiet` (`onboard/quiet.py`, as root) pauses both and keeps Bluetooth off.
+
+- Meanwhile the Bluetooth controller does not work, and Wi-Fi setup from the phone app probably does not either.
+- It ends with the session, or 45 s after the last sign of life from the Mac, or after an hour. systemd then wakes both programs and switches Bluetooth on, even if our script was killed.
+- It never starts at boot, so a restart also gives the normal state. No vendor file is changed.
+- If it cannot start, the session says so and goes on.
+- Back to normal by hand: `systemctl stop sirius-quiet`. Check: `systemctl status sirius-quiet`.
+- Install: copy `onboard/sirius-quiet.service` to `/etc/systemd/system/`, then `systemctl daemon-reload`. Do not enable it.
+
 ## On the dog, as root
 
 | Do | Command |

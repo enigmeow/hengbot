@@ -27,14 +27,15 @@ def settings():
     return {k: v.strip("'\"") for k, v in (line.split("=", 1) for line in lines if "=" in line and line[0] != "#")}
 
 
-def connect(log=print):
+def connect(log=print, quiet=False):
+    """quiet: keep the dog's radio free meanwhile, see onboard/quiet.py."""
     env, ssh = settings(), paramiko.SSHClient()
     ssh.load_host_keys(str(KNOWN))
     ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
     ssh.connect(env["SIRIUS_ROBOT_IP"], int(env["SIRIUS_SSH_PORT"] or 22), env["SIRIUS_SSH_USER"], env["SIRIUS_SSH_PASS"],
                 timeout=15, allow_agent=False, look_for_keys=False)
     ssh.get_transport().set_keepalive(3)
-    to_dog, from_dog, _ = ssh.exec_command("cd /opt/hengbot && exec python3 -B -m onboard.bridge")
+    to_dog, from_dog, _ = ssh.exec_command("cd /opt/hengbot && exec python3 -B -m onboard.bridge" + " --quiet" * quiet)
     client = Client(from_dog, _ToDog(to_dog), log)
     end = time.monotonic() + 40  # logging in took 4 to 9 s, and longer while the dog was still booting
     while client.alive and not client.trips and time.monotonic() < end:

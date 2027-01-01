@@ -98,7 +98,7 @@ def main():
 
     if onboard:
         from onboard.link import connect
-        robot = dog = connect(say)  # ask only the helper, not the API over Wi-Fi
+        robot = dog = connect(say, quiet=True)  # ask only the helper, not the API over Wi-Fi
     else:
         dog = Controller(robot, log=say)
     eyes = Eyes(cv2.imread(str(EMPTY)), stem)
