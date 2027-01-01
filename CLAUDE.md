@@ -45,6 +45,7 @@ Programming the user's Hengbot Sirius robot dog from a Mac. It runs firmware 2.4
 | [docs/control-program.md](docs/control-program.md) | Our own program in `sirius/`: use, design, adding commands |
 | [docs/vision-plan.md](docs/vision-plan.md) | Watching the dog with a camera: plan, setup, stages (`vision/`) |
 | [docs/onboard.md](docs/onboard.md) | Our helper on the dog: design, install, update, remove (`onboard/`) |
+| [docs/screen-and-mic.md](docs/screen-and-mic.md) | Showing messages and pictures on the dog's face; its microphone |
 | [docs/control-panel.md](docs/control-panel.md) | Running the panel; what its buttons really do |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Symptoms and fixes |
 | [docs/ecosystem.md](docs/ecosystem.md) | SDKs, projects, community, vendor docs |
