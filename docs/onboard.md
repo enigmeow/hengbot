@@ -31,7 +31,7 @@ The dog's clock can be years wrong for the first minutes after a boot, because i
 
 Installed 2026-12-31 and tested standing still, and on 2027-01-01 in one short session with moves.
 
-Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md](gotchas.md)). While `tools/watched_session.py --onboard` runs, the service `sirius-quiet` (`onboard/quiet.py`, as root) pauses both and keeps Bluetooth off.
+Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md](gotchas.md)). While `tools/watched_session.py --onboard` runs, the service `sirius-quiet` (`onboard/quiet.py`, as root) pauses those that run and keeps Bluetooth off.
 
 - Meanwhile the Bluetooth controller does not work, and Wi-Fi setup from the phone app probably does not either.
 - It ends with the session, or when the Mac goes quiet, or after an hour. Usually the helper notices first, after 10 s; otherwise it runs out after 45 s. systemd then wakes both programs and switches Bluetooth on, even if our script was killed.
@@ -40,6 +40,32 @@ Two vendor programs make the dog unreachable for seconds at a time ([gotchas.md]
 - If it cannot start, the session says so and goes on. If it ends early, for example after the hour, the session is not told.
 - Back to normal by hand: `systemctl stop sirius-quiet`. Check: `systemctl status sirius-quiet`.
 - Install: copy `onboard/sirius-quiet.service` to `/etc/systemd/system/`, then `systemctl daemon-reload`. Do not enable it.
+
+## Starting without some vendor programs
+
+**Installed 2027-01-01 for the next restart; tested with a stand-in service, not yet with a real start.**
+
+The vendor's start script reads one list of 33 programs. `onboard/trim.py` writes a copy without the ten below, and systemd shows that copy to the script (`onboard/sirius-trim.conf`). The vendor's file is not changed. If the list looks different from what we know, for example after a firmware update, everything starts as before.
+
+| Left out | What is lost |
+|---|---|
+| `picoclaw_gateway`, `picoclaw_bridge_node` | The vendor's AI agent and its skills |
+| `ai_interaction_node` | The vendor's AI voice chat |
+| `ota_update_node` | Updates from the app or the API |
+| `webrtc_streamer_node` | One kind of video streaming; the camera on port 8080 should stay |
+| `production_test_node` | Factory tests |
+| `network_config_node` | Wi-Fi setup from the phone or the screen, and the hotspot |
+| `bluetooth_controller`, `ble_control_server`, `xbox_bluetooth_gamepad` | Xbox controller and phone setup over Bluetooth |
+
+**Way back in:** the service `sirius-rescue` (`onboard/rescue.py`) starts the vendor's network program after 5 minutes without Wi-Fi, and that opens the hotspot. Not yet tested by taking the Wi-Fi away.
+
+| Do, as root | Command |
+|---|---|
+| Start everything again | `touch /etc/sirius-start-everything`, then restart the dog |
+| Back to the short list | `rm /etc/sirius-start-everything`, then restart |
+| Remove it | delete `/etc/systemd/system/ros2_launch.service.d/sirius-trim.conf`, `systemctl daemon-reload`, `systemctl disable --now sirius-rescue`, restart |
+
+Do not restart `ros2_launch` by itself to apply a change: it restarts the motor programs. Changing the robot's mode in the app or over the API may start some of these programs again, because the vendor's `lifecycle_manager` has its own list.
 
 ## dogbot: Claude Code on the dog
 
