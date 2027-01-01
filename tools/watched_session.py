@@ -154,7 +154,8 @@ def main():
                     say(f"ended: {result.reason}")
                     break
         time.sleep(1.5)
-        say(f"end: the dog says {identify(robot.pose())}, the camera says {eyes.look()[0]}")
+        measured = f", its joints say {dog.state().get('joints_named') or 'nothing'}" if onboard else ""
+        say(f"end: the dog says {identify(robot.pose())}, the camera says {eyes.look()[0]}{measured}")
     except BaseException as exc:
         say(f"{type(exc).__name__}: {exc}")
         if onboard or dog.took_over:

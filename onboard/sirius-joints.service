@@ -1,0 +1,27 @@
+# Goes to /etc/systemd/system/sirius-joints.service on the dog. See docs/onboard.md.
+[Unit]
+Description=Sirius joints: passes measured joint positions to the helper, sends nothing to the dog
+After=ros2_launch.service
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+WorkingDirectory=/opt/hengbot
+Environment=RMW_IMPLEMENTATION=rmw_cyclonedds_cpp ROS_LOG_DIR=/run/sirius-joints HOME=/run/sirius-joints
+ExecStart=/bin/bash -c '. /opt/ros/humble/setup.bash && exec python3 -B -m onboard.joints /run/sirius-joints/now.json /run/sirius-helper/wanted'
+Restart=always
+RestartSec=10
+SyslogLevel=warning
+DynamicUser=yes
+RuntimeDirectory=sirius-joints
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+# Moves and their checks come first.
+Nice=10
+CPUQuota=20%
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target

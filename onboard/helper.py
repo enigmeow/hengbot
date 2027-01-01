@@ -28,6 +28,7 @@ from pathlib import Path
 
 from sirius.commands import COMMANDS
 from sirius.controller import DONE, FAILED, REFUSED, STANDING_HEIGHT, Controller, Result, WalkBack, WalkForward
+from sirius.joints import name
 from sirius.poses import identify
 from sirius.robot import Robot, RobotError, upright
 
@@ -39,6 +40,8 @@ SLOW = 0.5  # seconds for an answer from the distance sensor, before we stop ask
 LATE = 1.0  # commands that took this much longer than usual to arrive are refused
 BY_NAME = {c.name: c for c in COMMANDS}
 BEHAVIOUR = "/robot_behavior_controller_node"
+JOINTS = Path("/run/sirius-joints/now.json")  # written by onboard/joints.py
+FRESH = 0.5  # seconds a joint reading may be old
 
 
 def behaviour():
@@ -56,6 +59,7 @@ class Helper:
         self.left, self.behaviour = left and Path(left), behaviour
         self.going_on = None  # the note we went on from, until the first move
         self.distances = None, None  # and their age in ms
+        self.joints, self.wanted = JOINTS, self.left and self.left.with_name("wanted")  # touched to ask for them
         self.robot, self.source, self.sink = robot, source, sink
         self.out, self.jobs = queue.Queue(200), queue.Queue()
         self.finished = 0  # moves done, so the Mac can tell a new pose from an old one
@@ -94,10 +98,21 @@ class Helper:
                 self.ended.set()
                 return
 
+    def _measured(self):
+        """The measured joints and the pose they show, or None and None. Only for the record."""
+        try:
+            if self.wanted:
+                self.wanted.touch()
+            data = json.loads(self.joints.read_text())
+            joints = data["joints"] if time.monotonic() - data["at"] < FRESH else None
+            return {"joints": joints, "joints_named": name(joints)}
+        except (OSError, ValueError, KeyError, TypeError):
+            return {"joints": None, "joints_named": None}
+
     def _watch(self):
         battery, asked = None, 0
         while not self.ended.wait(0.2):
-            state = {"beat": self.beat, "finished": self.finished, **dict(zip(("distances", "distances_age"), self.distances))}  # before reading the pose
+            state = {"beat": self.beat, "finished": self.finished, **dict(zip(("distances", "distances_age"), self.distances)), **self._measured()}  # before reading the pose
             try:
                 pose = self.robot.pose()
                 gravity, heading = self.robot.attitude()

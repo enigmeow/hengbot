@@ -15,9 +15,11 @@ from pathlib import Path
 
 from onboard.client import Client
 from onboard.helper import Helper
+from onboard.joints import wanted
 from sirius.commands import TRANSITIONS, parse
 from sirius.controller import DONE, FAILED, REFUSED, Controller, WalkBack, WalkForward
 from sirius.fake import FakeRobot
+from sirius.joints import POSTURES
 from sirius.robot import Robot
 from sirius.watched import SEEN_AS, Watched
 from sirius.poses import SIT, STAND, identify
@@ -182,6 +184,26 @@ class OnboardTest(unittest.TestCase):
         self.fake._imu = lambda: {"linear_acceleration": {"x": 0, "y": 0, "z": 10}}
         time.sleep(0.5)
         self.assertIsNone(self.mac.state()["heading"])  # only for the record, so a missing one stops nothing
+
+    def test_reports_measured_joints_while_they_are_fresh(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        now, wish = Path(folder.name) / "now.json", Path(folder.name) / "wanted"
+        self.helper.joints, self.helper.wanted = now, wish
+        joints = POSTURES["sit"] + [2056, 1983]
+
+        def seen():
+            time.sleep(0.5)
+            state = self.mac.state()
+            self.assertNotIn("error", state)
+            return state["joints"], state["joints_named"]
+        self.assertEqual(seen(), (None, None))  # no reader installed, or not started yet
+        self.assertTrue(wanted(wish))
+        now.write_text(json.dumps({"joints": joints, "at": time.monotonic() + 0.3}))
+        self.assertEqual(seen(), (joints, "sit"))
+        for text in (json.dumps({"joints": joints, "at": time.monotonic() - 3}), "", "[]", '{"joints": null, "at": 0}'):
+            now.write_text(text)
+            self.assertEqual(seen(), (None, None), text)
 
     def test_a_broken_distance_sensor_stops_nothing_and_is_not_asked_again(self):
         asked = []
