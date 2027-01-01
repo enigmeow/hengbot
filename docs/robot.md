@@ -66,6 +66,7 @@ Nothing of the vendor's was edited. [onboard.md](onboard.md) says how to remove 
 | `/opt/hengbot` | Checkout of this repo |
 | `sirius-helper.service` | Our helper, starts at boot |
 | `sirius-quiet.service` | Quiet radio, only during our sessions |
+| `/etc/chrony/conf.d/sirius-time.conf`, `/usr/local/sbin/ntpdate` | Time only from Cloudflare |
 | `sirius-trim.conf`, `sirius-rescue.service` | Leave out ten vendor programs, and the way back in without Wi-Fi |
 | `dogbot.service`, user `claude`, `/home/claude` | Claude Code on the dog, starts at boot |
 | `tmux` | The only package added |

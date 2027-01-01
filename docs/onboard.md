@@ -67,6 +67,15 @@ The vendor's start script reads one list of 33 programs. `onboard/trim.py` write
 
 Do not restart `ros2_launch` by itself to apply a change: it restarts the motor programs. Changing the robot's mode in the app or over the API may start some of these programs again, because the vendor's `lifecycle_manager` has its own list.
 
+## The clock: only Cloudflare
+
+Since 2027-01-01 the dog gets its time from `time.cloudflare.com` and nowhere else.
+
+- `onboard/sirius-time.conf` is installed in `/etc/chrony/conf.d/`, and the four Ubuntu `pool` lines in `/etc/chrony/chrony.conf` are commented out. The original is kept as `/etc/chrony/chrony.conf.before-sirius`.
+- The vendor's `/root/run.sh` also set the clock at every start, from four Chinese time servers, or else from web pages. It calls `ntpdate` and stops once that reports success, so `/usr/local/sbin/ntpdate` is a link to `/bin/true`, which is found first. The script is not changed. Its log `/var/log/sirius_time_sync.log` now says "success" for `ntp.aliyun.com` although nothing was asked.
+- It still sends one ping to 223.5.5.5 at the start, to see whether there is a network.
+- To undo it, as root: `rm /usr/local/sbin/ntpdate /etc/chrony/conf.d/sirius-time.conf`, copy `chrony.conf.before-sirius` back over `chrony.conf`, `systemctl restart chrony`.
+
 ## dogbot: Claude Code on the dog
 
 The boot service `dogbot` (`onboard/dogbot.service`) runs Claude Code as the restricted user `claude` inside tmux, named dogbot and with remote control on. It waits up to 2 minutes for the clock to be corrected, then goes on with the last conversation. Tested with a real reboot on 2027-01-01: it started by itself 32 s after boot, and remote control was up within 2 minutes.
