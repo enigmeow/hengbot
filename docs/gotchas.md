@@ -36,7 +36,7 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 
 - Ubuntu 22.04, Python 3.10, systemd, git already there. Files in `/opt` and our service survive a reboot.
 - **The journal keeps only warnings and worse.** A service needs `SyslogLevel=warning` or its messages vanish.
-- **The hardware clock forgets the time at every reboot.** It starts in November 2023 and the time service corrects it after about 28 s. Once it then jumped to 2030 for some minutes. Never use wall-clock time for safety, and don't trust log dates near a boot.
+- **The hardware clock forgets the time at every reboot.** It starts in November 2023 and the time service corrects it after about 28 s. Now and then it jumps to 2030 instead: the vendor's `run.sh` and chrony correct it at the same moment, so the missing 3.1 years are added twice. `chronyc makestep` as root repairs it, and our `dogbot` service does that while it waits. Never use wall-clock time for safety, and don't trust log dates near a boot.
 - The robot's own logs are in `/var/log/sirius_robot/nodes/`. They show what it really did with a command; read them before believing our program.
 - After asking for a reboot, the API still answers for some seconds. Compare `/proc/sys/kernel/random/boot_id`.
 
