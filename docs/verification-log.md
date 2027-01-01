@@ -160,6 +160,24 @@ Afterwards: idle, upright, front legs 44 to 46 °C against 32 °C at the back, b
 - Test at 18:20 to 18:29, dog plugged in and still, Wi-Fi power saving off: webcam alone, 14 logins alone, both together. No silence; slowest answer 0.46 s.
 - Not explained. Still different in the sessions: the dog unplugged, power saving on, moves and their commands.
 
+## 2026-12-31 night, more on the silences
+
+Measured on the dog by the Claude session there, one ping to the router every 2 s, dog plugged in and still. "Silence" is pings lost or over 1 s late.
+
+| Condition | Silences a minute | wlan0 scans |
+|---|---|---|
+| Unchanged, 9 min | 3.4 | 17 |
+| Hotspot off, Bluetooth off for the first 39 s only, 11 min | 3.6 | 19 |
+| Also tied to one access point, 9 min | 4.4 | 16 |
+| Same, 4.8 min | 3.3 | 7 |
+| Same, `network_config_node` paused, 4.5 min | 2.4 | 2 |
+| Same, running again, 7.7 min | 4.2 | 15 |
+
+- The scans every 35 s stopped with the pause and came back as soon as it ended, so that program causes them. The silences did not stop.
+- Six of the 11 silences in the pause had no scan or reconnection; all six fell almost wholly in Bluetooth searches, which run 64% of the time. That could still be chance (about 1 in 15).
+- The Mac's pings to the router were never lost, so the fault is between the router and the dog.
+- Next: the same pause with Bluetooth searches really off, after removing the access point tie.
+
 ## Open questions
 
 1. Are `/transform/head` and `/transform/body` in degrees or radians?

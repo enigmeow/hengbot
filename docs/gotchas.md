@@ -23,7 +23,8 @@ Read this before working on the real dog. All seen on this robot (firmware 2.4.5
 
 ## Connection
 
-- **The link goes silent for 4 to 5 s now and then.** Wi-Fi scans cause at least some of it: measured on the dog, two silences matched scans that its own `network_config_node` asks for (`nmcli dev wifi`), and a third followed straight after one. The four silences in our evening sessions have no matching scan in the logs, so they are not explained. Steady traffic may hold scans off, so a busy test can hide the problem. Do anything time-critical on the dog, through the helper ([onboard.md](onboard.md)).
+- **The link goes silent for 2 to 10 s, several times a minute when there is little traffic.** One cause is proven: the vendor's `network_config_node` keeps running `nmcli dev wifi`, which makes the radio scan about every 35 s, and every scan seen came with a silence. Pausing that program stopped the regular scans, but not all silences. The rest is not explained; Bluetooth searches on the same chip are the best candidate. Busy traffic hides most of it, so test with one ping every 5 s. Do anything time-critical on the dog, through the helper ([onboard.md](onboard.md)).
+- Did not help: tying the dog to its strongest access point, and stopping the hotspot. Stopping `hostapd` also ends the vendor node's log until a restart. `hciconfig hci0 down` lasts only about 40 s: the vendor's software brings Bluetooth back.
 - During a session ask only the helper, not the API over Wi-Fi.
 - Each SSH login takes 4 to 9 s because it loads the ROS setup. Log in once and keep it open.
 - A VPN can take over the route. See [connect.md](connect.md).
