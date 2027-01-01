@@ -370,6 +370,10 @@ The dog stood still, a person held a shoebox-sized box at roughly these distance
 - Sit, stand, lie down, stand through the helper, with the live joint reader: all done. At rest the joints named the pose right in all 87 reports (62 standing, 13 sitting, 12 lying), also in the 16 where the webcam was unsure. Furthest joint from its usual place: standing 91 steps, sitting 12, lying 13; the limit is 170.
 - **Box in front, 248 mm from the sensor, about 20 cm from the nose: it refused to walk, and nothing moved** (no joint changed by even one step, the heading stayed the same).
 - The first try did not count: a tape measure on the mat joined the box and the dog into one outline, the webcam check found no pose, and the step was never requested.
+- Then one step of 1 second toward the box, from 496 mm (13:48). It ran its full time and ended by itself on time, 462 mm from the box. **The distance stop did not act and did not have to**: nothing came nearer than 450 mm. Joints, dog and webcam agreed on standing before and after.
+- By the webcam it went forward about 4 cm, by the sensor 3.5 cm, and turned about 4 degrees right. For the first half second the legs move but the dog does not get forward; after that it does roughly 8 cm a second. So a step of 1 second covers hardly more than one of half a second (3 cm by the webcam at 12:55).
+- The pretend dog walks at full speed at once, so it promised a stop that the real dog did not need. Do not use it to predict distances.
+- Within steps of 1 second the check before each step does most of the work. The stop during a walk matters for longer walks.
 - Not shown yet: that it ends a step which has already begun.
 
 ## Open questions
